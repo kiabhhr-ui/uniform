@@ -1,0 +1,499 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://accounts.google.com/gsi/client; style-src 'self' 'unsafe-inline' https://accounts.google.com/gsi/style; frame-src https://accounts.google.com/gsi/; connect-src https://script.google.com https://script.googleusercontent.com https://accounts.google.com/gsi/; img-src 'self' data: https:; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<title>制服管理中控台</title>
+<script src="https://accounts.google.com/gsi/client" async></script>
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f3f6f4,#0c1311);--panel:light-dark(#fff,#141d1a);--ink:light-dark(#13201b,#e8f0eb);--mute:light-dark(#61726b,#93a69e);--line:light-dark(#e2e8e4,#22302b);--soft:light-dark(#eef3f0,#1b2622);--green:#00463c;--green2:light-dark(#0a6b58,#5fc7a8);--lime:#e6f5c8;--red:light-dark(#d23b24,#ff8a76);--redbg:light-dark(#fdebe7,#3a1a14);--amber:light-dark(#a46a00,#f3c35b);--amberbg:light-dark(#fff4d9,#3a2d0c);--ok:light-dark(#1f7a4d,#8fdcab);--okbg:light-dark(#e3f4ea,#163021);--blue:light-dark(#2459c7,#8fb2ff);--bluebg:light-dark(#e6eefc,#16223a)}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Noto Sans TC","Microsoft JhengHei","PingFang TC",system-ui,sans-serif;overflow-x:clip}
+h1,h2,.num{line-height:1.1;margin:0}
+button,select,input,textarea{font:inherit;color:inherit}
+:focus-visible{outline:3px solid #ff6f59;outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+.wrap{max-width:1180px;margin:0 auto;padding:0 18px}
+/* hero */
+.hero{background:var(--green);color:#fff;padding:22px 0 0}
+.bar{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between}
+.bar h1{font-size:clamp(26px,4.2vw,38px);font-weight:700;letter-spacing:-.01em}
+.me{display:flex;align-items:center;gap:10px;background:#ffffff1f;border-radius:12px;padding:6px 8px 6px 6px;min-height:44px}
+.me .av{width:32px;height:32px;font-size:15px}
+.me small{display:block;color:#cfe3d8;font-size:12px;line-height:1.2}
+.ibtn{min-height:44px;border-radius:12px;border:0;background:#ffffff1f;color:#fff;cursor:pointer;padding:0 14px;font-size:15px}
+.ibtn:hover{background:#ffffff33}
+#finding{font-size:clamp(16px,2.1vw,19px);color:var(--lime);margin:14px 0 18px;font-weight:500;min-height:1.5em}
+.tabs{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px}
+.tab{background:#ffffff14;border:0;border-radius:14px 14px 0 0;color:#e4efe9;padding:12px 12px 14px;text-align:start;cursor:pointer}
+.tab:hover{background:#ffffff24}
+.tab .num{display:block;font-size:clamp(22px,4vw,34px);font-weight:700;color:#fff}
+.tab span{font-size:14px}
+.tab small{display:block;font-size:12px;color:#bcd6ca;margin-top:2px;min-height:1.2em}
+.tab.hot .num{color:#ff9b88}
+.tab[aria-selected=true]{background:var(--bg);color:var(--ink)}
+.tab[aria-selected=true] .num{color:var(--ink)}
+.tab[aria-selected=true].hot .num{color:var(--red)}
+.tab[aria-selected=true] small{color:var(--mute)}
+@media(max-width:640px){.tabs{grid-template-columns:repeat(5,minmax(64px,1fr));overflow-x:auto}.tab{padding:8px 8px 10px}.tab span{font-size:12px}.tab small{display:none}}
+/* main */
+main{padding:22px 0 90px}
+.head{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:end;justify-content:space-between;margin-bottom:14px}
+.head h2{font-size:22px}
+.head p{margin:4px 0 0;color:var(--mute);font-size:14px}
+.panel{background:var(--panel);border-radius:16px;padding:18px;box-shadow:0 1px 2px #0000000d}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;margin-bottom:14px}
+label.f{display:grid;gap:5px;font-size:14px;font-weight:500}
+input,select,textarea{min-height:44px;border:1px solid var(--line);border-radius:12px;background:var(--bg);padding:8px 12px;font-size:16px;width:100%}
+textarea{min-height:100px}
+input:disabled{opacity:.7}
+.seg{display:inline-flex;background:var(--soft);border-radius:12px;padding:4px;gap:4px;flex-wrap:wrap;margin-bottom:14px}
+.seg label{display:flex;align-items:center;border-radius:9px;padding:8px 14px;min-height:38px;cursor:pointer;font-size:14px;color:var(--mute)}
+.seg input{position:absolute;opacity:0;width:1px;height:1px;pointer-events:none}
+.seg label:has(input:checked){background:var(--panel);color:var(--ink);box-shadow:0 1px 3px #0002;font-weight:600}
+.seg label:has(input:focus-visible){outline:3px solid #ff6f59}
+.scroll{overflow-x:auto;margin:0 -4px;padding:0 4px}
+table{width:100%;border-collapse:collapse}
+th{color:var(--mute);font-weight:500;font-size:13px;text-align:start;padding:6px}
+td{padding:4px;vertical-align:top}
+.lines td input,.lines td select,.ed td input,.ed td select{min-height:40px;font-size:15px;padding:6px 8px;border-radius:10px}
+.ed{min-width:1320px}.ed [data-k=basis],.ed [data-k=ref],.ed [data-k=note]{min-width:110px}
+.ed [data-k=date]{width:150px}.ed [data-k=qty]{width:84px}.ed [data-k=type],.ed [data-k=emp]{min-width:130px}.ed [data-k=sku]{min-width:180px}.ed [data-k=loc],.ed [data-k=toLoc]{min-width:104px}
+.lines{max-width:760px;table-layout:fixed}.lines th:nth-child(2){width:110px}.lines th:nth-child(3){width:150px}
+@media(max-width:560px){.lines th:nth-child(2){width:72px}.lines th:nth-child(3){width:96px}}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.btn{min-height:46px;border-radius:12px;padding:0 20px;cursor:pointer;font-size:15px;border:0;background:var(--green);color:#fff;font-weight:600}
+.btn:hover{filter:brightness(1.12)}
+.btn.ghost{background:transparent;color:var(--green2);border:1px solid var(--line);font-weight:500}
+.btn.red{background:var(--red)}
+.btn.sure{background:#b8860b}
+.btn:disabled{opacity:.55;cursor:wait}
+.hint{color:var(--mute);font-size:13px;margin:10px 0 0}
+.msg{white-space:pre-wrap;padding:10px 14px;border-radius:12px;margin:12px 0;display:none;font-size:15px}
+.msg.ok{display:block;background:var(--okbg);color:var(--ok)}
+.msg.bad{display:block;background:var(--redbg);color:var(--red)}
+.msg.warn{display:block;background:var(--amberbg);color:var(--amber)}
+/* cards */
+.list{display:grid;gap:10px}
+.card{background:var(--panel);border-radius:16px;padding:16px 18px;display:grid;grid-template-columns:44px minmax(0,1fr) auto;gap:4px 14px;align-items:start;box-shadow:0 1px 2px #0000000d}
+.av{width:44px;height:44px;border-radius:50%;display:grid;place-items:center;font-weight:700;font-size:18px;color:#fff;flex:none}
+.card .av{grid-row:span 2}
+.nm{font-weight:600;font-size:17px}
+.sub{color:var(--mute);font-size:13px}
+.badge{justify-self:end;border-radius:999px;padding:5px 12px;font-size:13px;font-weight:600;white-space:nowrap}
+.b-red{background:var(--redbg);color:var(--red)}.b-amber{background:var(--amberbg);color:var(--amber)}.b-ok{background:var(--okbg);color:var(--ok)}.b-plain{background:var(--soft);color:var(--mute)}.b-blue{background:var(--bluebg);color:var(--blue)}
+.body{grid-column:2/4;margin-top:8px}
+.kind{display:inline-block;font-size:12px;color:var(--mute);background:var(--soft);border-radius:6px;padding:1px 7px;margin-inline-start:6px;vertical-align:2px}
+.tx{background:var(--soft);border-radius:12px;padding:10px 12px;font-size:14px;margin:8px 0}
+.tx b{font-size:13px;color:var(--mute);font-weight:600}
+.mini{font-size:13px}.mini th,.mini td{padding:5px 6px;border-bottom:1px solid var(--line)}
+.empty{background:var(--panel);border-radius:16px;padding:28px;text-align:center;color:var(--mute)}
+.empty b{display:block;font-size:20px;color:var(--ink);margin-bottom:4px}
+@media(max-width:560px){.card{grid-template-columns:40px minmax(0,1fr);padding:14px}.card .av{width:40px;height:40px;grid-row:auto}.badge{grid-column:2;justify-self:start;margin-top:4px}.body{grid-column:1/3}}
+/* sign in */
+.signin{max-width:460px;margin:40px auto;text-align:center}
+.signin p{color:var(--mute)}
+#gbtn{display:flex;justify-content:center;margin:18px 0 6px;min-height:44px}
+/* toast */
+#toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:12px 18px;border-radius:14px;font-size:14px;max-width:calc(100% - 32px);display:none;z-index:5;box-shadow:0 6px 24px #0004;white-space:pre-wrap}
+.hide{display:none!important}
+</style>
+</head>
+<body>
+<header class="hero">
+  <div class="wrap">
+    <div class="bar">
+      <h1>制服管理中控台</h1>
+      <div class="row" id="meBox" hidden>
+        <div class="me"><span class="av" id="meAv"></span><span><span id="meName"></span><small id="meMail"></small></span></div>
+        <button class="ibtn" id="refresh" type="button" aria-label="重新整理">↻ 更新</button>
+        <button class="ibtn" id="logout" type="button">登出</button>
+      </div>
+    </div>
+    <p id="finding">請先用 Google 帳號登入。</p>
+    <nav class="tabs hide" id="tabs" role="tablist">
+      <button class="tab" role="tab" data-v="issue" aria-selected="true"><b class="num">＋</b><span>發放登記</span><small>直接寫入帳本</small></button>
+      <button class="tab" role="tab" data-v="bulk" aria-selected="false"><b class="num">＋</b><span>補登／匯入</span><small>送出後待核准</small></button>
+      <button class="tab" role="tab" data-v="fix" aria-selected="false"><b class="num">±</b><span>更正／覆核</span><small>送出後待核准</small></button>
+      <button class="tab" role="tab" data-v="pending" aria-selected="false"><b class="num" id="nPend">–</b><span>待我核准</span><small id="sPend"></small></button>
+      <button class="tab" role="tab" data-v="mine" aria-selected="false"><b class="num" id="nMine">–</b><span>我的紀錄</span><small id="sMine"></small></button>
+    </nav>
+  </div>
+</header>
+
+<main class="wrap">
+  <!-- 登入 -->
+  <section id="v-signin" class="panel signin">
+    <h2>請用 Google 帳號登入</h2>
+    <p>使用您在「人員」名單中的 Gmail。系統只會取得您的姓名與 Email，用來確認操作者身分。</p>
+    <div id="gbtn"></div>
+    <div id="smsg" class="msg"></div>
+  </section>
+
+  <!-- 發放登記 -->
+  <section id="v-issue" class="hide">
+    <div class="head"><div><h2>發放登記</h2><p>送出後直接寫入帳本，公式會立即檢查。</p></div></div>
+    <div class="panel">
+      <div class="grid">
+        <label class="f">員工<select id="emp"></select></label>
+        <label class="f">配發依據<select id="basis"></select></label>
+        <label class="f">發放日期<input id="date" type="date"></label>
+        <label class="f">經辦<input id="handler" disabled></label>
+      </div>
+      <table class="lines"><thead><tr><th>料號</th><th>數量</th><th>地點</th></tr></thead><tbody id="lines"></tbody></table>
+      <div id="imsg" class="msg"></div>
+      <div class="row" style="margin-top:12px"><button id="send" class="btn" type="button">送出</button><button id="reset" class="btn ghost" type="button">清空重填</button></div>
+      <p class="hint">若顯示連線失敗，可以直接再按一次「送出」，系統會辨識是同一張，不會重複寫入。</p>
+    </div>
+  </section>
+
+  <!-- 補登／匯入 -->
+  <section id="v-bulk" class="hide">
+    <div class="head"><div><h2>補登／匯入</h2><p>送出後只建立申請，核准人核准後才寫入帳本。補登每次最多 50 列，匯入每批最多 200 列。</p></div></div>
+    <div class="panel">
+      <div class="seg" role="radiogroup" aria-label="類型">
+        <label><input type="radio" name="bk" value="backfill" checked>補登（漏登的交易）</label>
+        <label><input type="radio" name="bk" value="import">匯入（整批資料，例如期初庫存）</label>
+      </div>
+      <div class="grid"><label class="f" style="grid-column:1/-1"><span id="bkLabel">補登原因</span><input id="bkReason"></label></div>
+      <div class="scroll"><table class="ed"><thead><tr><th>日期</th><th>異動類型</th><th>員工</th><th>料號</th><th>數量</th><th>配發依據</th><th>庫存地點</th><th>調入地點</th><th>關聯單號</th><th>備註</th></tr></thead><tbody id="bkRows"></tbody></table></div>
+      <div class="row" style="margin-top:10px"><button class="btn ghost" id="bkAdd" type="button">再加 5 列</button><button class="btn ghost" id="bkPasteBtn" type="button">從試算表貼上多列</button></div>
+      <div id="bkPasteBox" class="hide" style="margin-top:10px">
+        <p class="hint">從 Excel 或 Google 試算表複製多列後貼在下面（欄位順序：日期、異動類型、員工、料號、數量、配發依據、庫存地點、調入地點、關聯單號、備註），再按「套用」。</p>
+        <textarea id="bkPaste" aria-label="貼上多列"></textarea>
+        <div class="row" style="margin-top:8px"><button class="btn ghost" id="bkPasteGo" type="button">套用</button></div>
+      </div>
+      <div id="bkmsg" class="msg"></div>
+      <div class="row" style="margin-top:12px"><button id="bkSend" class="btn" type="button">送出申請</button><button id="bkClear" class="btn ghost" type="button">清空重填</button></div>
+    </div>
+  </section>
+
+  <!-- 更正／覆核 -->
+  <section id="v-fix" class="hide">
+    <div class="head"><div><h2>更正／覆核</h2><p>送出後只建立申請，核准人核准後才寫入帳本。原交易不會被刪除。</p></div></div>
+    <div class="panel">
+      <div class="seg" role="radiogroup" aria-label="方式">
+        <label><input type="radio" name="fx" value="作廢" checked>作廢</label>
+        <label><input type="radio" name="fx" value="更正">更正</label>
+        <label><input type="radio" name="fx" value="前期更正">前期更正</label>
+        <label><input type="radio" name="fx" value="覆核">覆核</label>
+      </div>
+      <div class="grid">
+        <label class="f">原交易編號<span class="row"><input id="fxRef" style="flex:1" placeholder="例如 TX20261218-00000009"><button class="btn ghost" id="fxLook" type="button">查詢</button></span></label>
+        <label class="f"><span id="fxReasonLabel">原因</span><input id="fxReason"></label>
+      </div>
+      <div id="fxOrig"></div>
+      <p id="fxHint" class="hint"></p>
+      <div id="fxEdWrap" class="hide"><div class="scroll"><table class="ed"><thead><tr><th>日期</th><th>異動類型</th><th>員工</th><th>料號</th><th>數量</th><th>配發依據</th><th>庫存地點</th><th>調入地點</th><th>關聯單號</th><th>備註</th></tr></thead><tbody id="fxRows"></tbody></table></div>
+        <div class="row" style="margin-top:10px"><button class="btn ghost" id="fxAdd" type="button">再加 3 列</button></div></div>
+      <div id="fxmsg" class="msg"></div>
+      <div class="row" style="margin-top:12px"><button id="fxSend" class="btn" type="button">送出申請</button><button id="fxClear" class="btn ghost" type="button">清空重填</button></div>
+    </div>
+  </section>
+
+  <!-- 待我核准 -->
+  <section id="v-pending" class="hide">
+    <div class="head"><div><h2>待我核准</h2><p>只列出您有權限、而且不是您自己提出的申請。按兩次才會送出，避免誤按。</p></div></div>
+    <div id="pmsg" class="msg"></div>
+    <div class="list" id="plist"></div>
+  </section>
+
+  <!-- 我的紀錄 -->
+  <section id="v-mine" class="hide">
+    <div class="head"><div><h2>我的紀錄</h2><p>最近 15 筆發放與申請。</p></div></div>
+    <div class="list" id="mlist"></div>
+  </section>
+</main>
+<div id="toast" role="status"></div>
+
+<script>
+(function () {
+  /* ======== 設定：部署時填入 ======== */
+  var CLIENT_ID = '815259672888-67evqpe9chpqohut47dlhli3ivhfpcsr.apps.googleusercontent.com';     // Google Cloud「網頁應用程式」用戶端 ID（….apps.googleusercontent.com）
+  var BACKEND_URL = 'https://script.google.com/macros/s/AKfycbzAVZ07hGpOt-hLOi_09qjXSkqrNbO9TEDfq6tvyt_i2W7Jv7rUCgFYFo13hNGhlXjT/exec';   // 後端 Apps Script 網頁應用程式網址（結尾 /exec）
+  /* ================================= */
+
+  var META = null, ME = null, TOKEN = null, IDT = null, IDEXP = 0, LINES = 8, VIEW = 'issue';
+  var $ = function (id) { return document.getElementById(id); };
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  function show(el, cls, text) { el.className = 'msg ' + cls; el.textContent = text; }
+  function toast(t) { var x = $('toast'); x.textContent = t; x.style.display = 'block'; clearTimeout(toast.h); toast.h = setTimeout(function () { x.style.display = 'none'; }, 5000); }
+  var HUES = ['#0a6b58', '#2459c7', '#8a4fbf', '#c4572b', '#2f7d8c', '#a3478a', '#4f6b1f', '#9a6a10'];
+  function hue(s) { var h = 0; String(s).split('').forEach(function (c) { h = (h * 31 + c.charCodeAt(0)) >>> 0; }); return HUES[h % HUES.length]; }
+  function avatar(name) { return '<span class="av" style="background:' + hue(name) + '" aria-hidden="true">' + esc(String(name || '?').slice(0, 1).toUpperCase()) + '</span>'; }
+
+  /* ---- 登入（Google Identity Services）---- */
+  function jwtPayload(t) { try { return JSON.parse(decodeURIComponent(escape(atob(t.split('.')[1].replace(/-/g, '+').replace(/_/g, '/'))))); } catch (e) { return {}; } }
+  function onCredential(resp) {
+    IDT = resp.credential; IDEXP = (jwtPayload(IDT).exp || 0) * 1000;
+    try { sessionStorage.setItem('idt', IDT); } catch (e) {}
+    start();
+  }
+  function initGis() {
+    if (!window.google || !google.accounts || !google.accounts.id) { setTimeout(initGis, 200); return; }
+    if (!CLIENT_ID) { show($('smsg'), 'bad', '網站尚未設定 Google 登入用戶端 ID，請洽系統管理員。'); return; }
+    google.accounts.id.initialize({ client_id: CLIENT_ID, callback: onCredential, auto_select: true, cancel_on_tap_outside: false, ux_mode: 'popup' });
+    google.accounts.id.renderButton($('gbtn'), { theme: 'filled_blue', size: 'large', shape: 'pill', text: 'signin_with', locale: 'zh-TW' });
+    var saved = null; try { saved = sessionStorage.getItem('idt'); } catch (e) {}
+    if (saved && (jwtPayload(saved).exp || 0) * 1000 > Date.now() + 60000) onCredential({ credential: saved });
+    else google.accounts.id.prompt();
+  }
+  function needLogin(msg) {
+    IDT = null; try { sessionStorage.removeItem('idt'); } catch (e) {}
+    ['issue', 'bulk', 'fix', 'pending', 'mine'].forEach(function (x) { $('v-' + x).className = 'hide'; });
+    $('tabs').className = 'tabs hide'; $('meBox').hidden = true; $('v-signin').className = 'panel signin';
+    $('finding').textContent = '請先用 Google 帳號登入。';
+    if (msg) show($('smsg'), 'bad', msg);
+    if (window.google && google.accounts && google.accounts.id) google.accounts.id.prompt();
+  }
+
+  /* ---- 呼叫後端：Google 簽發的身分憑證＋操作，後端向 Google 驗證後才處理 ---- */
+  function call(action, data, ok, fail) {
+    if (!BACKEND_URL) { fail({ ok: false, msg: '網站尚未設定後端網址，請洽系統管理員。' }); return; }
+    if (!IDT || IDEXP < Date.now() + 30000) { needLogin('登入已逾時，請重新登入（您填的內容已保留在畫面上）。'); fail({ ok: false, net: true, msg: '登入已逾時，請重新登入後再按一次。' }); return; }
+    fetch(BACKEND_URL, { method: 'POST', redirect: 'follow', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ idToken: IDT, action: action, data: data || {} }) })
+      .then(function (r) { return r.text().then(function (t) { try { return JSON.parse(t); } catch (e) { throw new Error('後端回應無法解讀（HTTP ' + r.status + '）'); } }); })
+      .then(function (r) { if (r && !r.ok && /身分憑證無效|已過期/.test(r.msg || '')) { needLogin(r.msg); } ok(r); })
+      .catch(function (e) { fail({ ok: false, net: true, msg: '連線失敗：' + (e && e.message ? e.message : e) }); });
+  }
+
+  /* ---- 啟動 ---- */
+  function start() {
+    $('smsg').className = 'msg'; show($('smsg'), 'warn', '登入中，正在讀取資料…');
+    call('meta', {}, function (r) {
+      if (!r.ok) { needLogin(r.setup ? r.msg : r.msg); return; }
+      META = r.meta; ME = r.me;
+      $('v-signin').className = 'hide'; $('tabs').className = 'tabs'; $('meBox').hidden = false;
+      $('meAv').outerHTML = avatar(ME.name).replace('class="av"', 'class="av" id="meAv"');
+      $('meName').textContent = ME.name; $('meMail').textContent = ME.email;
+      buildForm(); bkInit(); fxSetup();
+      var dl = $('basisList') || document.createElement('datalist'); dl.id = 'basisList'; dl.innerHTML = opts(META.bases); document.body.appendChild(dl);
+      ['send', 'bkSend', 'fxSend'].forEach(function (b) { $(b).disabled = !ME.canSubmit; });
+      if (!ME.canSubmit) show($('imsg'), 'warn', '您的帳號沒有送出權限，只能核准與查詢。');
+      go(location.hash.slice(1) || (ME.canSubmit ? 'issue' : 'pending'));
+      counts();
+    }, function (r) { needLogin(r.msg); });
+  }
+  function counts() {
+    var nP = null, nM = null;
+    function fin() {
+      if (nP === null || nM === null) return;
+      var parts = [];
+      if (ME.approveTypes.length) parts.push(nP ? '有 ' + nP + ' 件申請等您核准' : '沒有等您核准的申請');
+      parts.push(nM ? '您有 ' + nM + ' 件申請還在處理中' : '您的申請都處理完了');
+      $('finding').textContent = parts.join('，') + '。';
+    }
+    if (ME.approveTypes.length) call('pending', {}, function (r) { nP = r.ok ? r.list.length : 0; $('nPend').textContent = r.ok ? nP : '!'; $('sPend').textContent = nP ? '紅色先處理' : '沒有待辦'; document.querySelector('.tab[data-v=pending]').classList.toggle('hot', nP > 0); fin(); }, function () { nP = 0; fin(); });
+    else { nP = 0; $('nPend').textContent = '—'; $('sPend').textContent = '無核准權限'; }
+    call('mine', {}, function (r) { nM = r.ok ? r.mine.reqs.filter(function (x) { return x.status === '待核准' || x.status === '寫入失敗'; }).length : 0; $('nMine').textContent = r.ok ? nM : '!'; $('sMine').textContent = nM ? '處理中的申請' : '都處理完了'; fin(); }, function () { nM = 0; fin(); });
+  }
+  function go(v) {
+    if (['issue', 'bulk', 'fix', 'pending', 'mine'].indexOf(v) < 0) v = 'issue';
+    VIEW = v;
+    Array.prototype.forEach.call(document.querySelectorAll('.tab'), function (t) { t.setAttribute('aria-selected', t.getAttribute('data-v') === v); });
+    ['issue', 'bulk', 'fix', 'pending', 'mine'].forEach(function (x) { $('v-' + x).className = x === v ? '' : 'hide'; });
+    if (location.hash.slice(1) !== v) history.replaceState(null, '', '#' + v);
+    if (v === 'pending') loadPending(); if (v === 'mine') loadMine();
+  }
+
+  /* ---- 發放登記 ---- */
+  function newToken() { var u = (window.crypto && crypto.randomUUID) ? crypto.randomUUID() : (Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 12)); TOKEN = 'W-' + u; }
+  function opts(list, blank) { return (blank ? '<option value="">' + esc(blank) + '</option>' : '') + list.map(function (x) { var v = typeof x === 'string' ? x : x.v, t = typeof x === 'string' ? x : x.t; return '<option value="' + esc(v) + '">' + esc(t) + '</option>'; }).join(''); }
+  function skuOpts(blank) { return opts(META.skus.map(function (s) { return { v: s.sku, t: s.sku + '　' + s.name }; }), blank); }
+  function buildForm() {
+    $('emp').innerHTML = opts(META.emps, '（請選員工）');
+    $('basis').innerHTML = opts(META.bases, '（請選配發依據）');
+    $('date').value = META.today; $('handler').value = ME.name;
+    var sku = skuOpts('（料號）'), loc = opts(META.locs), h = '';
+    for (var i = 0; i < LINES; i++) h += '<tr><td><select class="sku" aria-label="第 ' + (i + 1) + ' 列料號">' + sku + '</select></td><td><input class="qty" type="number" min="0" step="1" aria-label="第 ' + (i + 1) + ' 列數量"></td><td><select class="loc" aria-label="第 ' + (i + 1) + ' 列地點">' + loc + '</select></td></tr>';
+    $('lines').innerHTML = h; newToken();
+  }
+  function resetForm() {
+    $('emp').value = ''; $('basis').value = ''; $('date').value = META.today;
+    Array.prototype.forEach.call(document.querySelectorAll('.sku,.qty'), function (e) { e.value = ''; });
+    Array.prototype.forEach.call(document.querySelectorAll('.loc'), function (e) { e.selectedIndex = 0; });
+    newToken();
+  }
+  function send() {
+    var skus = document.querySelectorAll('.sku'), qtys = document.querySelectorAll('.qty'), locs = document.querySelectorAll('.loc'), lines = [];
+    for (var i = 0; i < skus.length; i++) lines.push({ sku: skus[i].value, qty: qtys[i].value === '' ? '' : Number(qtys[i].value), loc: locs[i].value });
+    var data = { token: TOKEN, emp: $('emp').value, basis: $('basis').value, date: $('date').value, lines: lines };
+    $('send').disabled = true; show($('imsg'), 'warn', '送出中，請勿關閉畫面…');
+    call('issue', data, done, done);
+    function done(r) {
+      $('send').disabled = false;
+      if (r.ok) {
+        var bad = (r.checks || []).filter(function (c) { return c.indexOf('OK') !== 0; });
+        show($('imsg'), bad.length ? 'warn' : 'ok', r.msg + (r.checks ? '\n公式檢查：' + r.checks.join('／') : '') + (bad.length ? '\n⚠ 有 ' + bad.length + ' 列未通過檢查，這些列不會計入數量，請洽主管處理。' : ''));
+        resetForm(); toast('已送出'); counts();
+      } else if (r.dup) { show($('imsg'), 'ok', r.msg + '\n（這張先前已送出成功，未重複寫入）'); resetForm(); }
+      else show($('imsg'), 'bad', r.msg + (r.net ? '\n內容已保留，可以直接再按「送出」。' : ''));
+    }
+  }
+
+  /* ---- 明細編輯表（補登、匯入、更正、前期更正共用） ---- */
+  var COLS = ['date', 'type', 'emp', 'sku', 'qty', 'basis', 'loc', 'toLoc', 'ref', 'note'];
+  function cell(k, keep) {
+    var b = keep ? '（沿用）' : '';
+    if (k === 'date') return '<input data-k="date" type="date" aria-label="日期">';
+    if (k === 'qty') return '<input data-k="qty" type="number" step="1" aria-label="數量">';
+    if (k === 'type') return '<select data-k="type" aria-label="異動類型"></select>';
+    if (k === 'emp') return '<select data-k="emp" aria-label="員工">' + opts(META.allEmps, keep ? b : '（無）') + '</select>';
+    if (k === 'sku') return '<select data-k="sku" aria-label="料號">' + skuOpts(keep ? b : '（料號）') + '</select>';
+    if (k === 'loc') return '<select data-k="loc" aria-label="庫存地點">' + (keep ? '<option value="">' + b + '</option>' : '') + opts(META.allLocs) + '</select>';
+    if (k === 'toLoc') return '<select data-k="toLoc" aria-label="調入地點">' + opts(META.allLocs, keep ? b : '（無）') + '</select>';
+    return '<input data-k="' + k + '"' + (k === 'basis' ? ' list="basisList"' : '') + (keep ? ' placeholder="沿用"' : '') + ' aria-label="' + ({ basis: '配發依據', ref: '關聯單號', note: '備註' }[k]) + '">';
+  }
+  function addRows(tb, n, types, keep) {
+    for (var i = 0; i < n; i++) {
+      var tr = document.createElement('tr');
+      tr.innerHTML = COLS.map(function (k) { return '<td>' + cell(k, keep) + '</td>'; }).join('');
+      tr.querySelector('[data-k=type]').innerHTML = opts(types, keep ? '（沿用）' : '（類型）');
+      tb.appendChild(tr);
+    }
+  }
+  function setVal(el, v) {
+    v = v == null ? '' : String(v).trim();
+    if (el.tagName === 'SELECT' && v !== '' && !Array.prototype.some.call(el.options, function (o) { return o.value === v; })) {
+      var hit = Array.prototype.find.call(el.options, function (o) { return o.value && (o.value.split(' ')[0] === v.split(' ')[0]); });   // 員工可只貼編號
+      if (hit) v = hit.value; else { var o = document.createElement('option'); o.value = o.textContent = v; el.appendChild(o); }
+    }
+    el.value = v;
+  }
+  function readRows(tb) {
+    return Array.prototype.map.call(tb.querySelectorAll('tr'), function (tr) {
+      var o = {}; COLS.forEach(function (k) { o[k] = tr.querySelector('[data-k=' + k + ']').value; }); return o;
+    }).filter(function (o) { return COLS.some(function (k) { return k !== 'loc' && String(o[k]).trim() !== ''; }); });   // 地點有預設值，不算填寫
+  }
+  function normDate(v) { var m = String(v).trim().match(/^(\d{4})[\/\-.](\d{1,2})[\/\-.](\d{1,2})$/); return m ? m[1] + '-' + ('0' + m[2]).slice(-2) + '-' + ('0' + m[3]).slice(-2) : String(v).trim(); }
+  function pasteInto(tb, text, types) {
+    var lines = text.split(/\r?\n/).filter(function (l) { return l.trim() !== ''; });
+    tb.innerHTML = ''; addRows(tb, Math.max(lines.length, 5), types, false);
+    var trs = tb.querySelectorAll('tr');
+    lines.forEach(function (l, i) { var c = l.split('\t'); COLS.forEach(function (k, j) { setVal(trs[i].querySelector('[data-k=' + k + ']'), k === 'date' ? normDate(c[j] || '') : (c[j] || '')); }); });
+    return lines.length;
+  }
+
+  /* ---- 補登／匯入 ---- */
+  function bkMode() { return document.querySelector('input[name=bk]:checked').value; }
+  function bkInit() { $('bkRows').innerHTML = ''; addRows($('bkRows'), 5, META.rowTypes, false); $('bkReason').value = ''; }
+  function bkSend() {
+    var a = bkMode(), rows = readRows($('bkRows')), data = a === 'backfill' ? { reason: $('bkReason').value, lines: rows } : { note: $('bkReason').value, lines: rows };
+    $('bkSend').disabled = true; show($('bkmsg'), 'warn', '送出中…');
+    call(a === 'backfill' ? 'backfill' : 'import', data, done, done);
+    function done(r) { $('bkSend').disabled = false; show($('bkmsg'), r.ok ? 'ok' : 'bad', r.msg + (r.net ? '\n內容已保留，可以再按一次「送出申請」（若前一次其實已送出，系統會提示重複送出）。' : '')); if (r.ok) { bkInit(); toast('已送出申請'); counts(); } }
+  }
+
+  /* ---- 更正／覆核 ---- */
+  function fxMode() { return document.querySelector('input[name=fx]:checked').value; }
+  function fxSetup() {
+    var m = fxMode(), tb = $('fxRows'); tb.innerHTML = '';
+    $('fxReasonLabel').textContent = m === '覆核' ? '覆核原因（例如主管同意超發的理由）' : '原因';
+    $('fxEdWrap').className = (m === '更正' || m === '前期更正') ? '' : 'hide';
+    $('fxAdd').className = m === '前期更正' ? 'btn ghost' : 'hide';
+    if (m === '更正') addRows(tb, 1, META.rowTypes, true);
+    if (m === '前期更正') addRows(tb, 3, META.carryTypes, false);
+    $('fxHint').textContent = { '作廢': '作廢會新增一筆「沖銷」把原交易抵銷，原交易不會被刪除。', '更正': '更正＝沖銷原交易＋重登正確內容。下面只要填「要改的欄位」，空白欄位沿用原交易。', '前期更正': '已封存年度的交易不能直接沖銷，請用「結轉」類型填正負調整（例如少算 1 件填 1，多算 1 件填 -1）。原交易編號填該年度的結轉編號（CF 開頭）。', '覆核': '原交易的檢查欄必須是「待覆核」。核准後新增一筆「覆核生效」，原交易才會計入。' }[m];
+  }
+  function txBox(x, title) {
+    return '<div class="tx"><b>' + esc(title) + '　' + esc(x.id || '') + '</b><br>' + esc(x.date) + '　' + esc(x.type) + '　' + esc(x.emp || '') + '　' + esc(x.sku) + ' ×' + esc(x.qty) + '　' + esc(x.loc || '') + (x.toLoc ? '→' + esc(x.toLoc) : '') +
+      (x.basis ? '　依據：' + esc(x.basis) : '') + (x.check ? '<br>檢查：' + esc(x.check) : '') + (x.note ? '<br><span class="sub">' + esc(x.note) + '</span>' : '') + '</div>';
+  }
+  function fxLook() {
+    $('fxOrig').innerHTML = '<p class="hint">查詢中…</p>';
+    call('lookup', { ref: $('fxRef').value.trim() }, function (r) { $('fxOrig').innerHTML = r.ok ? txBox(r.tx, '原交易') : '<div class="msg bad">' + esc(r.msg) + '</div>'; }, function (r) { $('fxOrig').innerHTML = '<div class="msg bad">' + esc(r.msg) + '</div>'; });
+  }
+  function fxSend() {
+    var m = fxMode(), data = { ref: $('fxRef').value, reason: $('fxReason').value };
+    if (m !== '覆核') { data.mode = m; data.lines = m === '作廢' ? [] : readRows($('fxRows')); }
+    $('fxSend').disabled = true; show($('fxmsg'), 'warn', '送出中…');
+    call(m === '覆核' ? 'review' : 'correct', data, done, done);
+    function done(r) { $('fxSend').disabled = false; show($('fxmsg'), r.ok ? 'ok' : 'bad', r.msg); if (r.ok) { $('fxRef').value = ''; $('fxReason').value = ''; $('fxOrig').innerHTML = ''; fxSetup(); toast('已送出申請'); counts(); } }
+  }
+
+  /* ---- 待我核准 ---- */
+  var TYPE_BADGE = { '匯入': 'b-blue', '補登': 'b-blue', '作廢': 'b-amber', '更正': 'b-amber', '前期更正': 'b-amber', '覆核': 'b-plain' };
+  function linesTable(L) {
+    return '<div class="scroll"><table class="mini" style="min-width:720px"><thead><tr><th>日期</th><th>類型</th><th>員工</th><th>料號</th><th>數量</th><th>地點</th><th>依據／單號</th><th>備註</th></tr></thead><tbody>' +
+      L.map(function (x) { return '<tr><td>' + esc(x.date) + '</td><td>' + esc(x.type) + '</td><td>' + esc(x.emp) + '</td><td>' + esc(x.sku) + '</td><td>' + esc(x.qty) + '</td><td>' + esc(x.loc) + (x.toLoc ? '→' + esc(x.toLoc) : '') + '</td><td>' + esc([x.basis, x.ref].filter(String).join('／')) + '</td><td>' + esc(x.note) + '</td></tr>'; }).join('') + '</tbody></table></div>';
+  }
+  function loadPending() {
+    $('plist').innerHTML = '<div class="empty">讀取中…</div>';
+    if (!ME.approveTypes.length) { $('plist').innerHTML = '<div class="empty"><b>您沒有核准權限</b>需要核准權限請洽系統管理員。</div>'; return; }
+    call('pending', {}, function (r) {
+      if (!r.ok) { show($('pmsg'), 'bad', r.msg); $('plist').innerHTML = ''; return; }
+      var n = r.list.length; $('nPend').textContent = n; document.querySelector('.tab[data-v=pending]').classList.toggle('hot', n > 0);
+      if (!n) { $('plist').innerHTML = '<div class="empty"><b>目前沒有待您核准的申請</b>有新的申請時，頂端數字會變紅。</div>'; return; }
+      $('plist').innerHTML = r.list.map(function (x) {
+        var who = String(x.applicant || '').split('@')[0];
+        return '<article class="card">' + avatar(who) + '<div><span class="nm">' + esc(x.id) + '</span><span class="kind">' + esc(x.type) + '</span><div class="sub">申請人 ' + esc(x.applicant) + '　' + esc(x.time) + (x.ref ? '　原交易 ' + esc(x.ref) : '') + (x.rows ? '　明細 ' + esc(x.rows) + ' 列' : '') + '</div></div>' +
+          '<span class="badge ' + (x.status === '寫入失敗' ? 'b-red' : (TYPE_BADGE[x.type] || 'b-plain')) + '">' + esc(x.status === '寫入失敗' ? '上次寫入失敗' : x.type) + '</span>' +
+          '<div class="body"><div>原因：' + esc(x.reason) + '</div>' + (x.orig ? txBox(x.orig, '原交易') : (x.ref ? '<div class="msg bad">帳本中找不到原交易</div>' : '')) +
+          (x.lines && x.lines.length ? '<p class="sub" style="margin:8px 0 4px">' + (x.type === '更正' ? '更正後內容（空白＝沿用原交易）' : '明細') + (x.rows > x.lines.length ? '（前 ' + x.lines.length + ' 列，共 ' + x.rows + ' 列）' : '') + '</p>' + linesTable(x.lines) : '') +
+          (x.legacy ? '<p class="sub">' + esc(x.legacy) + '</p>' : '') + (x.msg ? '<p class="sub">上次訊息：' + esc(x.msg) + '</p>' : '') +
+          '<div class="row" style="margin-top:12px"><button type="button" class="btn" data-id="' + esc(x.id) + '" data-ap="1">核准</button><button type="button" class="btn red" data-id="' + esc(x.id) + '" data-ap="0">退回</button></div></div></article>';
+      }).join('');
+    }, function (r) { show($('pmsg'), 'bad', r.msg); $('plist').innerHTML = ''; });
+  }
+  function decide(btn) {
+    var ap = btn.getAttribute('data-ap') === '1', id = btn.getAttribute('data-id');
+    if (!btn.getAttribute('data-sure')) {   // 兩段式確認，避免誤按
+      btn.setAttribute('data-sure', '1'); btn.classList.add('sure'); btn.textContent = ap ? '確定核准？再按一次' : '確定退回？再按一次';
+      setTimeout(function () { if (btn.isConnected) { btn.removeAttribute('data-sure'); btn.classList.remove('sure'); btn.textContent = ap ? '核准' : '退回'; } }, 5000);
+      return;
+    }
+    Array.prototype.forEach.call(document.querySelectorAll('#plist button'), function (b) { b.disabled = true; });
+    show($('pmsg'), 'warn', '處理中…');
+    call('decide', { id: id, approve: ap }, function (r) { show($('pmsg'), r.ok ? 'ok' : 'bad', id + '：' + r.msg); if (r.ok) toast(ap ? '已核准' : '已退回'); loadPending(); counts(); },
+      function (r) { show($('pmsg'), 'bad', r.msg + '\n請按「↻ 更新」確認狀態後再處理。'); loadPending(); });
+  }
+
+  /* ---- 我的紀錄 ---- */
+  function stBadge(s) { return /完成|已核准/.test(s) ? 'b-ok' : /待核准|寫入中/.test(s) ? 'b-amber' : /失敗|未通過|未寫入/.test(s) ? 'b-red' : 'b-plain'; }
+  function loadMine() {
+    $('mlist').innerHTML = '<div class="empty">讀取中…</div>';
+    call('mine', {}, function (r) {
+      if (!r.ok) { $('mlist').innerHTML = '<div class="empty"><b>讀取失敗</b>' + esc(r.msg) + '</div>'; return; }
+      var items = r.mine.reqs.map(function (x) {
+        return '<article class="card">' + avatar(x.type) + '<div><span class="nm">' + esc(x.id) + '</span><span class="kind">' + esc(x.type) + '申請</span><div class="sub">' + esc(x.time) + (x.ref ? '　原交易 ' + esc(x.ref) : '') + (x.approver ? '　核准人 ' + esc(x.approver) : '') + '</div></div>' +
+          '<span class="badge ' + stBadge(x.status) + '">' + esc(x.status) + '</span><div class="body sub">' + esc(x.reason) + (x.txIds ? '<br>寫入：' + esc(x.txIds) : '') + (x.msg ? '<br>' + esc(x.msg) : '') + '</div></article>';
+      }).concat(r.mine.log.map(function (x) {
+        return '<article class="card">' + avatar('發') + '<div><span class="nm">' + esc(x.ids || '（未寫入）') + '</span><span class="kind">發放</span><div class="sub">' + esc(x.time) + '　' + esc(x.n) + ' 筆</div></div>' +
+          '<span class="badge ' + stBadge(x.status) + '">' + esc(x.status) + '</span><div class="body sub">' + esc(x.note) + '</div></article>';
+      }));
+      $('mlist').innerHTML = items.join('') || '<div class="empty"><b>還沒有紀錄</b>送出發放或申請後會出現在這裡。</div>';
+    }, function (r) { $('mlist').innerHTML = '<div class="empty"><b>讀取失敗</b>' + esc(r.msg) + '</div>'; });
+  }
+
+  /* ---- 事件 ---- */
+  document.addEventListener('change', function (ev) {
+    if (ev.target.name === 'bk') $('bkLabel').textContent = bkMode() === 'backfill' ? '補登原因' : '批次說明';
+    if (ev.target.name === 'fx') { fxSetup(); $('fxmsg').className = 'msg'; $('fxOrig').innerHTML = ''; }
+  });
+  document.addEventListener('click', function (ev) {
+    var b = ev.target.closest('button'); if (!b) return;
+    if (b.classList.contains('tab')) return go(b.getAttribute('data-v'));
+    var id = b.id;
+    if (id === 'send') send();
+    else if (id === 'reset') { resetForm(); $('imsg').className = 'msg'; }
+    else if (id === 'refresh') { counts(); if (VIEW === 'pending') loadPending(); if (VIEW === 'mine') loadMine(); toast('已更新'); }
+    else if (id === 'logout') { if (window.google) google.accounts.id.disableAutoSelect(); needLogin(); $('smsg').className = 'msg'; }
+    else if (id === 'bkAdd') addRows($('bkRows'), 5, META.rowTypes, false);
+    else if (id === 'bkPasteBtn') $('bkPasteBox').classList.toggle('hide');
+    else if (id === 'bkPasteGo') { var n = pasteInto($('bkRows'), $('bkPaste').value, META.rowTypes); show($('bkmsg'), 'ok', '已套用 ' + n + ' 列，請檢查後再送出。'); $('bkPasteBox').classList.add('hide'); $('bkPaste').value = ''; }
+    else if (id === 'bkSend') bkSend();
+    else if (id === 'bkClear') { bkInit(); $('bkmsg').className = 'msg'; }
+    else if (id === 'fxLook') fxLook();
+    else if (id === 'fxAdd') addRows($('fxRows'), 3, META.carryTypes, false);
+    else if (id === 'fxSend') fxSend();
+    else if (id === 'fxClear') { $('fxRef').value = ''; $('fxReason').value = ''; $('fxOrig').innerHTML = ''; $('fxmsg').className = 'msg'; fxSetup(); }
+    else if (b.closest('#plist') && b.hasAttribute('data-ap')) decide(b);
+  });
+  addEventListener('hashchange', function () { if (ME) go(location.hash.slice(1)); });
+  initGis();
+})();
+</script>
+</body>
+</html>
