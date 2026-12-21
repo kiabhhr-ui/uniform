@@ -155,6 +155,25 @@ td{padding:4px;vertical-align:top}
 .esec{margin-top:12px}
 .esec h3{margin:0 0 8px;font-size:17px}
 .sl .short{color:var(--red);font-weight:700}
+.erow.has{cursor:pointer}
+.erow.has:hover td{background:var(--soft)}
+.car{display:inline-block;transition:transform .15s;color:var(--mute)}
+.erow.open .car{transform:rotate(90deg)}
+.edet>td{background:var(--soft);padding:8px 12px 12px}
+.edet .sl{min-width:0;background:var(--panel);border-radius:8px}
+.sexp{display:flex;gap:8px;flex-wrap:wrap;margin-left:auto}
+.sexp .btn{min-height:40px;font-size:14px;padding:0 14px}
+.pk{width:100%;border-collapse:collapse;table-layout:fixed}
+.pk td,.pk th{border:1px solid #9fb7cc;padding:1.4mm 2mm;font-size:10pt;vertical-align:middle;overflow-wrap:anywhere}
+.pk .t1{background:#1f4e78;color:#fff;font-weight:700;font-size:15pt;text-align:center;border-color:#1f4e78;height:11mm}
+.pk .meta td{border:0;font-size:10pt;padding:1.5mm 0}
+.pk thead th{background:#1f4e78;color:#fff;border-color:#1f4e78;text-align:center;font-size:9.5pt}
+.pk .grp td{background:#d9eaf7;font-weight:700}
+.pk td.c{text-align:center}
+.pk td.n{text-align:end;font-variant-numeric:tabular-nums}
+.pk td.blank{background:#fffdf3}
+.pk tr{break-inside:avoid}
+.pk .sig td{border:0;padding-top:8mm;font-size:10.5pt}
 .bat{border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin-top:10px}
 .bat>label{display:flex;gap:10px;align-items:center;font-weight:600;cursor:pointer;flex-wrap:wrap}
 .bat>label small{font-weight:400;color:var(--mute)}
@@ -301,6 +320,7 @@ td{padding:4px;vertical-align:top}
       <label class="f">地點<select id="sLoc"></select></label>
       <label class="f">品項<select id="sCat"></select></label>
       <label class="chk"><input type="checkbox" id="sOnly" checked>只看有庫存</label>
+      <div class="sexp"><button class="btn ghost" id="sPrint" type="button">列印盤點表</button><button class="btn ghost" id="sCsv" type="button">下載 Excel（CSV）</button></div>
     </div>
     <div id="sMiss"></div>
     <div class="kpis" id="sKpi"></div>
@@ -737,8 +757,15 @@ td{padding:4px;vertical-align:top}
       '<div class="ehead"><span>' + esc([e.company, e.dept, e.title, e.site].filter(Boolean).join('・')) + '</span></div>' +
       '<ul class="eper">' + EMP.periods.map(function (p) { return '<li>' + esc(gname[p.group] || p.group) + '｜' + esc(p.role) + '（' + esc(p.from) + ' 起' + (p.to ? '，至 ' + esc(p.to) : '') + '）</li>'; }).join('') + '</ul></div>';
     var ck = EMP.check.filter(function (c) { return c.due || c.got || c.hold || c.short || c.over; });
-    var tbl = ck.length ? '<div class="scroll"><table class="sl"><thead><tr><th>公司</th><th>品項</th><th class="n">累計應發</th><th class="n">累計已發</th><th class="n">目前持有</th><th class="n">尚缺</th><th class="n">超額</th><th>尺寸</th><th>判斷</th></tr></thead><tbody>' +
-      ck.map(function (c) { return '<tr><td>' + esc(gname[c.group] || c.group) + '</td><td>' + esc(c.item) + '</td><td class="n">' + c.due + '</td><td class="n">' + c.got + '</td><td class="n">' + c.hold + '</td><td class="n' + (c.short > 0 ? ' short' : '') + '">' + c.short + '</td><td class="n">' + (c.over || '') + '</td><td>' + esc(c.size) + '</td><td class="locs">' + esc(c.verdict) + '</td></tr>'; }).join('') +
+    var NEG = ['尺寸更換－退回', '離職退回', '調職繳回'];
+    var tbl = ck.length ? '<p class="sub">點有「▸」的品項可以展開，看實際領了哪個料號（品牌、尺寸）。</p><div class="scroll"><table class="sl"><thead><tr><th>公司</th><th>品項</th><th class="n">累計應發</th><th class="n">累計已發</th><th class="n">目前持有</th><th class="n">尚缺</th><th class="n">超額</th><th>尺寸</th><th>判斷</th></tr></thead><tbody>' +
+      ck.map(function (c) {
+        var tl = EMP.tx.filter(function (t) { return t.group === c.group && t.item === c.item && t.check.indexOf('OK') === 0; });
+        var det = tl.length ? '<tr class="edet" hidden><td colspan="9"><table class="sl"><thead><tr><th>日期</th><th>作業類型</th><th>料號</th><th>品名</th><th class="n">數量</th></tr></thead><tbody>' +
+          tl.map(function (t) { var q = (NEG.indexOf(t.type) >= 0 ? -1 : 1) * (Number(t.qty) || 0); return '<tr><td>' + esc(t.date) + '</td><td>' + esc(t.type) + '</td><td class="sku">' + esc(t.sku) + '</td><td>' + esc(t.name) + '</td><td class="n q">' + (q > 0 ? '+' : '') + q + '</td></tr>'; }).join('') +
+          '</tbody></table></td></tr>' : '';
+        return '<tr class="erow' + (tl.length ? ' has' : '') + '"><td>' + esc(gname[c.group] || c.group) + '</td><td>' + (tl.length ? '<span class="car">▸</span> ' : '') + esc(c.item) + (tl.length ? ' <small class="locs">' + tl.length + ' 筆</small>' : '') + '</td><td class="n">' + c.due + '</td><td class="n">' + c.got + '</td><td class="n">' + c.hold + '</td><td class="n' + (c.short > 0 ? ' short' : '') + '">' + c.short + '</td><td class="n">' + (c.over || '') + '</td><td>' + esc(c.size) + '</td><td class="locs">' + esc(c.verdict) + '</td></tr>' + det;
+      }).join('') +
       '</tbody></table></div>' : '<p class="sub">目前沒有任何應發或已發的品項。</p>';
     var bs = empBatches();
     var list = bs.length ? bs.map(function (b) {
@@ -791,9 +818,63 @@ td{padding:4px;vertical-align:top}
     if (!noPrint) window.print();
   }
   window.__printSheets = printSheets;
+  function stockScope() {   // 依目前的公司、品項、搜尋條件（不看「只看有庫存」，盤點要列出全部料號）
+    var co = stockCo(), q = $('sQ').value.trim().toLowerCase(), cat = $('sCat').value, by = {}, locs = [];
+    STOCK.rows.forEach(function (x) {
+      if (x.group !== co || (cat && x.item !== cat)) return;
+      if (q && (x.sku + ' ' + x.name).toLowerCase().indexOf(q) < 0) return;
+      var r = by[x.sku] || (by[x.sku] = { sku: x.sku, name: x.name, item: x.item || '未分類', q: {} });
+      r.q[x.loc] = x.qty; if (locs.indexOf(x.loc) < 0) locs.push(x.loc);
+    });
+    locs.sort(function (a, b) { return ((b === '總倉') - (a === '總倉')) || a.localeCompare(b, 'zh-Hant'); });
+    var list = Object.keys(by).map(function (k) { var r = by[k], p = splitName(r.name); r.base = p[0].replace(/[\s_]/g, ''); r.sz = sizeKey(sizeCol(p[1])); return r; });
+    list.sort(function (a, b) { return a.item.localeCompare(b.item, 'zh-Hant') || a.base.localeCompare(b.base, 'zh-Hant') || a.sz - b.sz || (a.sku < b.sku ? -1 : 1); });
+    return { co: co === 'KIA' ? 'Kia' : 'SS', list: list, locs: locs };
+  }
+  function stamp() { var d = new Date(), p = function (n) { return (n < 10 ? '0' : '') + n; }; return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()) + ' ' + p(d.getHours()) + ':' + p(d.getMinutes()); }
+  function printStock(noPrint) {
+    if (!STOCK) { toast('庫存資料還沒讀到'); return; }
+    var sc = stockScope(), sel = $('sLoc').value, cat = $('sCat').value;
+    var locs = sel ? [sel] : sc.locs.filter(function (l) { return l === '總倉' || sc.list.some(function (r) { return r.q[l]; }); });
+    $('printArea').innerHTML = locs.map(function (loc) {
+      var body = '', last = '', n = 0, tot = 0;
+      sc.list.forEach(function (r) {
+        if (!(loc in r.q)) return;
+        if (r.item !== last) { last = r.item; body += '<tr class="grp"><td colspan="6">' + esc(r.item) + '</td></tr>'; }
+        var v = r.q[loc]; n++; tot += v || 0;
+        body += '<tr><td class="c">' + n + '</td><td>' + esc(r.sku) + '</td><td>' + esc(r.name) + '</td><td class="n">' + (v === null ? '公式錯誤' : v) + '</td><td class="blank"></td><td class="blank"></td></tr>';
+      });
+      return '<div class="pg"><table class="pk"><colgroup><col style="width:7%"><col style="width:19%"><col style="width:38%"><col style="width:11%"><col style="width:11%"><col style="width:14%"></colgroup>' +
+        '<thead><tr><td colspan="6" class="t1">' + esc(sc.co) + ' 制服盤點表</td></tr>' +
+        '<tr class="meta"><td colspan="3">盤點地點：' + esc(loc) + (cat ? '　品項：' + esc(cat) : '') + '</td><td colspan="3" style="text-align:end">帳上數量時間：' + esc(STOCK.asOf || stamp()) + '</td></tr>' +
+        '<tr><th>項次</th><th>料號</th><th>品名</th><th>帳上數量</th><th>實盤數量</th><th>差異／備註</th></tr></thead><tbody>' + body +
+        '<tr class="grp"><td colspan="3">合計（' + n + ' 個料號）</td><td class="n">' + tot + '</td><td class="blank"></td><td class="blank"></td></tr>' +
+        '<tr class="sig"><td colspan="2">盤點人：＿＿＿＿＿＿</td><td>複核人：＿＿＿＿＿＿</td><td colspan="3">盤點日期：　　年　　月　　日</td></tr></tbody></table></div>';
+    }).join('');
+    if (!noPrint) window.print();
+  }
+  function csvStock() {
+    if (!STOCK) { toast('庫存資料還沒讀到'); return; }
+    var sc = stockScope(), cell = function (v) { v = v == null ? '' : String(v); return /[",\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; };
+    var head = ['公司', '品項', '料號', '品名'].concat(sc.locs).concat(['可發合計', '實盤數量', '備註']);
+    var lines = [head.map(cell).join(',')].concat(sc.list.map(function (r) {
+      var ok = 0; STOCK.rows.forEach(function (x) { if (x.sku === r.sku && x.issuable && x.qty !== null) ok += x.qty; });
+      return [sc.co, r.item, r.sku, r.name].concat(sc.locs.map(function (l) { return l in r.q ? (r.q[l] === null ? '公式錯誤' : r.q[l]) : ''; })).concat([ok, '', '']).map(cell).join(',');
+    }));
+    var blob = new Blob(['\ufeff' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8' }), a = document.createElement('a');
+    a.href = URL.createObjectURL(blob); a.download = sc.co + '_庫存_' + stamp().replace(/[: ]/g, '').replace(/-/g, '') + '.csv';
+    document.body.appendChild(a); a.click(); setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+    toast('已下載 ' + sc.list.length + ' 個料號');
+  }
+  window.__printStock = printStock;
   document.addEventListener('click', function (ev) {
     var b = ev.target.closest('button'); if (!b) return;
-    if (b.id === 'eGo') loadEmp(); else if (b.id === 'ePrint') printSheets();
+    if (b.id === 'eGo') loadEmp(); else if (b.id === 'ePrint') printSheets(); else if (b.id === 'sPrint') printStock(); else if (b.id === 'sCsv') csvStock();
+  });
+  document.addEventListener('click', function (ev) {
+    var r = ev.target.closest('tr.erow.has'); if (!r) return;
+    var d = r.nextElementSibling; if (!d || !d.classList.contains('edet')) return;
+    d.hidden = !d.hidden; r.classList.toggle('open', !d.hidden);
   });
   document.addEventListener('keydown', function (ev) { if (ev.target.id === 'eQ' && ev.key === 'Enter') { ev.preventDefault(); loadEmp(); } });
 
