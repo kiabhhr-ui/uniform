@@ -143,7 +143,7 @@ td{padding:4px;vertical-align:top}
 .sl th{font-size:12px;color:var(--mute);font-weight:600}
 .sl .n{text-align:end;font-variant-numeric:tabular-nums;white-space:nowrap}
 .sl td.q{font-weight:700;font-size:16px}
-.sl .sku{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:13px;white-space:nowrap}
+.sl .code{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:13px;white-space:nowrap}
 .sl .zero{color:var(--mute);font-weight:400}
 .sl .neg,.sl .bad{color:var(--red)}
 .sl .locs{font-size:12px;color:var(--mute)}
@@ -485,12 +485,12 @@ td{padding:4px;vertical-align:top}
   }
   function resetForm() {
     $('emp').value = ''; $('basis').value = ''; $('date').value = META.today;
-    Array.prototype.forEach.call(document.querySelectorAll('.sku,.qty'), function (e) { e.value = ''; });
-    Array.prototype.forEach.call(document.querySelectorAll('.loc'), function (e) { e.selectedIndex = 0; });
+    Array.prototype.forEach.call(document.querySelectorAll('.lines .sku,.lines .qty'), function (e) { e.value = ''; });
+    Array.prototype.forEach.call(document.querySelectorAll('.lines .loc'), function (e) { e.selectedIndex = 0; });
     refreshStk(); newToken();
   }
   function send() {
-    var skus = document.querySelectorAll('.sku'), qtys = document.querySelectorAll('.qty'), locs = document.querySelectorAll('.loc'), lines = [];
+    var skus = document.querySelectorAll('.lines .sku'), qtys = document.querySelectorAll('.lines .qty'), locs = document.querySelectorAll('.lines .loc'), lines = [];   // 只取發放登記表內的欄位
     for (var i = 0; i < skus.length; i++) lines.push({ sku: skus[i].value, qty: qtys[i].value === '' ? '' : Number(qtys[i].value), loc: locs[i].value });
     var data = { token: TOKEN, emp: $('emp').value, basis: $('basis').value, date: $('date').value, lines: lines };
     $('send').disabled = true; show($('imsg'), 'warn', '送出中，請勿關閉畫面…');
@@ -741,7 +741,7 @@ td{padding:4px;vertical-align:top}
         prods.forEach(function (p) { Object.keys(p.cells).sort(function (a, b) { return sizeKey(a) - sizeKey(b); }).forEach(function (z) { var c = p.cells[z]; if (!only || c.ok !== 0 || c.other !== 0 || c.err) lr.push(c); }); });
         return '<section class="panel"><div class="shead"><h3>' + esc(it.name) + '</h3><span class="sub">可發 ' + it.tot + ' 件・' + lr.length + ' 個料號</span></div><div class="scroll"><table class="sl"><thead><tr><th>料號</th><th>品名</th><th class="n">可發</th><th class="n">其他區</th><th>各地點</th></tr></thead><tbody>' +
           lr.map(function (c) {
-            return '<tr><td class="sku">' + esc(c.sku) + '</td><td>' + esc(c.name) + '</td><td class="n q' + (c.ok < 0 ? ' neg' : c.ok === 0 ? ' zero' : '') + '">' + c.ok + (c.err ? ' <i class="bad">？</i>' : '') + '</td><td class="n">' + (c.other ? esc(c.other) : '') + '</td><td class="locs">' + (c.locs.join('、') || '—') + '</td></tr>';
+            return '<tr><td class="code">' + esc(c.sku) + '</td><td>' + esc(c.name) + '</td><td class="n q' + (c.ok < 0 ? ' neg' : c.ok === 0 ? ' zero' : '') + '">' + c.ok + (c.err ? ' <i class="bad">？</i>' : '') + '</td><td class="n">' + (c.other ? esc(c.other) : '') + '</td><td class="locs">' + (c.locs.join('、') || '—') + '</td></tr>';
           }).join('') + '</tbody></table></div></section>';
       }
       var body = prods.map(function (p) {
@@ -860,7 +860,7 @@ td{padding:4px;vertical-align:top}
       ck.map(function (c) {
         var tl = EMP.tx.filter(function (t) { return t.group === c.group && t.item === c.item && t.check.indexOf('OK') === 0; });
         var det = tl.length ? '<tr class="edet" hidden><td colspan="9"><table class="sl"><thead><tr><th>日期</th><th>作業類型</th><th>料號</th><th>品名</th><th class="n">數量</th></tr></thead><tbody>' +
-          tl.map(function (t) { var q = (NEG.indexOf(t.type) >= 0 ? -1 : 1) * (Number(t.qty) || 0); return '<tr><td>' + esc(t.date) + '</td><td>' + esc(t.type) + '</td><td class="sku">' + esc(t.sku) + '</td><td>' + esc(t.name) + '</td><td class="n q">' + (q > 0 ? '+' : '') + q + '</td></tr>'; }).join('') +
+          tl.map(function (t) { var q = (NEG.indexOf(t.type) >= 0 ? -1 : 1) * (Number(t.qty) || 0); return '<tr><td>' + esc(t.date) + '</td><td>' + esc(t.type) + '</td><td class="code">' + esc(t.sku) + '</td><td>' + esc(t.name) + '</td><td class="n q">' + (q > 0 ? '+' : '') + q + '</td></tr>'; }).join('') +
           '</tbody></table></td></tr>' : '';
         return '<tr class="erow' + (tl.length ? ' has' : '') + '"><td>' + esc(gname[c.group] || c.group) + '</td><td>' + (tl.length ? '<span class="car">▸</span> ' : '') + esc(c.item) + (tl.length ? ' <small class="locs">' + tl.length + ' 筆</small>' : '') + '</td><td class="n">' + c.due + '</td><td class="n">' + c.got + '</td><td class="n">' + c.hold + '</td><td class="n' + (c.short > 0 ? ' short' : '') + '">' + c.short + '</td><td class="n">' + (c.over || '') + '</td><td>' + esc(c.size) + '</td><td class="locs">' + esc(c.verdict) + '</td></tr>' + det;
       }).join('') +
@@ -871,7 +871,7 @@ td{padding:4px;vertical-align:top}
       return '<div class="bat"><label><input type="checkbox" class="ebat" value="' + esc(b.key) + '"' + (okRows.length ? '' : ' disabled') + '>發放批次 ' + esc(batchNo(r0.date)) + '・' + esc(uniq(b.rows.map(function (t) { return t.type; })).join('、')) +
         ' <small>' + esc(uniq(b.rows.map(function (t) { return t.loc; })).join('、')) + (r0.handler ? '・經辦 ' + esc(r0.handler) : '') + '・' + b.rows.length + ' 筆</small></label>' +
         '<div class="scroll"><table class="sl"><thead><tr><th>交易編號</th><th>料號</th><th>品名</th><th class="n">數量</th><th>配發依據</th><th>檢查</th></tr></thead><tbody>' +
-        b.rows.map(function (t) { var ok = t.check.indexOf('OK') === 0; return '<tr><td class="sku">' + esc(t.id) + '</td><td class="sku">' + esc(t.sku) + '</td><td>' + esc(t.name) + '</td><td class="n q">' + esc(t.qty) + '</td><td>' + esc(t.basis) + '</td><td class="' + (ok ? 'locs' : 'bad') + '">' + esc(ok ? 'OK' : (t.check || '未生效')) + '</td></tr>'; }).join('') +
+        b.rows.map(function (t) { var ok = t.check.indexOf('OK') === 0; return '<tr><td class="code">' + esc(t.id) + '</td><td class="code">' + esc(t.sku) + '</td><td>' + esc(t.name) + '</td><td class="n q">' + esc(t.qty) + '</td><td>' + esc(t.basis) + '</td><td class="' + (ok ? 'locs' : 'bad') + '">' + esc(ok ? 'OK' : (t.check || '未生效')) + '</td></tr>'; }).join('') +
         '</tbody></table></div></div>';
     }).join('') : '<p class="sub">帳本中還沒有這位員工的交易。</p>';
     $('eOut').innerHTML = head +
