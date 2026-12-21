@@ -157,6 +157,7 @@ td{padding:4px;vertical-align:top}
 .sl .short{color:var(--red);font-weight:700}
 .erow.has{cursor:pointer}
 .nbox h3{margin:0 0 4px;font-size:18px}
+.nbox .other{margin-top:6px}
 .nbox fieldset{border:1px solid var(--line);border-radius:12px;padding:10px 14px 2px;margin:0 0 12px}
 .nbox legend{font-size:13px;color:var(--mute);padding:0 6px}
 .nbox .chk{margin:0 0 12px;display:flex;gap:8px;align-items:center}
@@ -327,7 +328,7 @@ td{padding:4px;vertical-align:top}
       <label class="f">地點<select id="sLoc"></select></label>
       <label class="f">品項<select id="sCat"></select></label>
       <label class="chk"><input type="checkbox" id="sOnly" checked>只看有庫存</label>
-      <div class="sexp"><button class="btn ghost" id="sPrint" type="button">列印盤點表</button><button class="btn ghost" id="sCsv" type="button">下載 Excel（CSV）</button></div>
+      <div class="sexp"><button class="btn ghost" id="sPrint" type="button">列印盤點表</button><button class="btn ghost" id="sCsv" type="button">下載 Excel</button></div>
     </div>
     <div id="sMiss"></div>
     <div class="kpis" id="sKpi"></div>
@@ -353,12 +354,11 @@ td{padding:4px;vertical-align:top}
         <label class="f">員工編號<input id="nId" autocomplete="off" placeholder="例如 PCTN02020"></label>
         <label class="f">姓名<input id="nName" autocomplete="off"></label>
         <label class="f">性別<select id="nSex"><option value="">請選擇</option><option>男</option><option>女</option></select></label>
-        <label class="f">所屬公司<input id="nCo" list="coList" autocomplete="off"></label>
-        <label class="f">部門單位<input id="nDept" autocomplete="off" placeholder="例如 營業部、Kia-永康所"></label>
-        <label class="f">職稱<input id="nTitle" autocomplete="off" placeholder="例如 銷售顧問、技師"></label>
-        <label class="f">據點<input id="nSite" autocomplete="off" placeholder="例如 SS－永康所、YK－永康"></label>
+        <label class="f">所屬公司<select id="nCo" class="pick"></select><input id="nCoX" class="other" placeholder="請輸入所屬公司" autocomplete="off" hidden></label>
+        <label class="f">部門單位<select id="nDept" class="pick"></select><input id="nDeptX" class="other" placeholder="請輸入部門單位" autocomplete="off" hidden></label>
+        <label class="f">職稱<select id="nTitle" class="pick"></select><input id="nTitleX" class="other" placeholder="請輸入職稱" autocomplete="off" hidden></label>
+        <label class="f">據點<select id="nSite" class="pick"></select><input id="nSiteX" class="other" placeholder="請輸入據點" autocomplete="off" hidden></label>
       </div></fieldset>
-      <datalist id="coList"><option value="百皇汽車股份有限公司"><option value="上尚投資控股股份有限公司"></datalist>
       <fieldset><legend>配發職務（決定應發哪些制服）</legend><div class="grid">
         <label class="f">規則組<select id="nG1"></select></label>
         <label class="f">職務類別<select id="nR1"></select></label>
@@ -764,6 +764,19 @@ td{padding:4px;vertical-align:top}
     return '<table class="ebox">' + row('員工編號', e.id) + row('姓名', e.name) + row('性別', e.sex) + row('所屬公司', e.company) + row('部門單位', e.dept) + row('職稱', e.title) + row('據點', e.site) +
       (d.periods || []).map(function (p, i) { return row('配發職務 ' + (i + 1), (gn[p.group] || p.group) + '｜' + p.role + '（' + p.from + ' 起）'); }).join('') + row('SS 品牌組', e.brand) + '</table>';
   }
+  var PICKS = { nCo: 0, nDept: 1, nTitle: 2, nSite: 3 };   // 下拉選項取自現有員工的資料；選「其他」可自行輸入
+  function pickVal(id) { var v = $(id).value; return v === '__other' ? $(id + 'X').value.trim() : v; }
+  function fillPicks(reset) {
+    var T = (META && META.empOpts) || [], co = reset ? '' : pickVal('nCo'), dept = reset ? '' : pickVal('nDept'), base = { nCo: ['百皇汽車股份有限公司', '上尚投資控股股份有限公司'] };
+    Object.keys(PICKS).forEach(function (id) {
+      var k = PICKS[id], cur = reset ? '' : $(id).value, list = (base[id] || []).slice();
+      T.forEach(function (t) { if (!t[k]) return; if (id !== 'nCo' && co && t[0] !== co) return; if (id === 'nSite' && dept && t[1] !== dept) return; if (list.indexOf(t[k]) < 0) list.push(t[k]); });
+      list.sort(function (a, b) { return a.localeCompare(b, 'zh-Hant'); });
+      $(id).innerHTML = '<option value="">請選擇</option>' + list.map(function (x) { return '<option>' + esc(x) + '</option>'; }).join('') + '<option value="__other">＋ 其他（自行輸入）</option>';
+      if (cur && (cur === '__other' || list.indexOf(cur) >= 0)) $(id).value = cur;
+      $(id + 'X').hidden = $(id).value !== '__other'; if (reset) $(id + 'X').value = '';
+    });
+  }
   function roleOpts(g, sel) { var R = (META && META.roles) || {}; $(sel).innerHTML = opts(R[g] || [], '請選擇'); }
   function newEmpSync() {
     var R = (META && META.roles) || {}, gs = Object.keys(R);
@@ -777,16 +790,17 @@ td{padding:4px;vertical-align:top}
   function newEmpOpen() {
     $('nBox').hidden = false; $('nmsg').className = 'msg';
     if (!$('nD1').value) $('nD1').value = META.today; if (!$('nD2').value) $('nD2').value = META.today;
+    if (!$('nCo').options.length) fillPicks(true);
     newEmpSync(); $('nId').focus();
   }
   function newEmpReset() {
-    ['nId', 'nName', 'nCo', 'nDept', 'nTitle', 'nSite'].forEach(function (k) { $(k).value = ''; });
+    ['nId', 'nName'].forEach(function (k) { $(k).value = ''; }); fillPicks(true);
     $('nSex').value = ''; $('nG1').value = ''; $('nR1').innerHTML = ''; $('nTwo').checked = false; $('nBrand').value = ''; $('nD1').value = META.today; $('nD2').value = META.today; $('nG2').dataset.for = '-'; newEmpSync();
   }
   function newEmpSend() {
     var ps = [{ group: $('nG1').value, role: $('nR1').value, from: $('nD1').value, why: '到職' }];
     if ($('nTwo').checked) ps.push({ group: $('nG2').value, role: $('nR2').value, from: $('nD2').value, why: '加發（同時在另一家公司配發）' });
-    var e = { id: $('nId').value.trim().toUpperCase(), name: $('nName').value.trim(), sex: $('nSex').value, company: $('nCo').value.trim(), dept: $('nDept').value.trim(), title: $('nTitle').value.trim(), site: $('nSite').value.trim(), brand: $('nBrand').value };
+    var e = { id: $('nId').value.trim().toUpperCase(), name: $('nName').value.trim(), sex: $('nSex').value, company: pickVal('nCo'), dept: pickVal('nDept'), title: pickVal('nTitle'), site: pickVal('nSite'), brand: $('nBrand').value };
     var errs = [];
     if (!e.id) errs.push('未填員工編號'); if (!e.name) errs.push('未填姓名'); if (!e.sex) errs.push('未選性別');
     ps.forEach(function (p, i) { if (!p.group || !p.role) errs.push('第 ' + (i + 1) + ' 筆配發職務未選完整'); if (!p.from) errs.push('第 ' + (i + 1) + ' 筆起算日未填'); });
@@ -801,6 +815,7 @@ td{padding:4px;vertical-align:top}
   }
   document.addEventListener('change', function (ev) {
     var id = ev.target.id;
+    if (id === 'nCo' || id === 'nDept') fillPicks(); else if (PICKS[id] !== undefined) $(id + 'X').hidden = $(id).value !== '__other';
     if (id === 'nG1') { roleOpts($('nG1').value, 'nR1'); }
     if (id === 'nG2') { roleOpts($('nG2').value, 'nR2'); }
     if (['nG1', 'nR1', 'nG2', 'nR2', 'nTwo'].indexOf(id) >= 0) newEmpSync();
@@ -949,10 +964,112 @@ td{padding:4px;vertical-align:top}
     document.body.appendChild(a); a.click(); setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
     toast('已下載 ' + sc.list.length + ' 個料號');
   }
+  function zipStore(files) {   // 不壓縮的 zip（xlsx 檔可接受），files：[{ name, data: Uint8Array }]
+    var T = zipStore.t || (zipStore.t = (function () { var t = [], c, n, k; for (n = 0; n < 256; n++) { c = n; for (k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })());
+    var crc = function (d) { var c = 0xFFFFFFFF; for (var i = 0; i < d.length; i++) c = T[(c ^ d[i]) & 255] ^ (c >>> 8); return (c ^ 0xFFFFFFFF) >>> 0; };
+    var u16 = function (v) { return [v & 255, (v >>> 8) & 255]; }, u32 = function (v) { return [v & 255, (v >>> 8) & 255, (v >>> 16) & 255, (v >>> 24) & 255]; };
+    var parts = [], cen = [], off = 0, enc = new TextEncoder();
+    files.forEach(function (f) {
+      var nm = enc.encode(f.name), d = f.data, c = crc(d);
+      var h = [].concat(u32(0x04034b50), u16(20), u16(0x0800), u16(0), u16(0), u16(0x21), u32(c), u32(d.length), u32(d.length), u16(nm.length), u16(0));
+      parts.push(new Uint8Array(h), nm, d);
+      cen.push([[].concat(u32(0x02014b50), u16(20), u16(20), u16(0x0800), u16(0), u16(0), u16(0x21), u32(c), u32(d.length), u32(d.length), u16(nm.length), u16(0), u16(0), u16(0), u16(0), u32(0), u32(off)), nm]);
+      off += h.length + nm.length + d.length;
+    });
+    var cs = 0; cen.forEach(function (x) { parts.push(new Uint8Array(x[0]), x[1]); cs += x[0].length + x[1].length; });
+    parts.push(new Uint8Array([].concat(u32(0x06054b50), u16(0), u16(0), u16(files.length), u16(files.length), u32(cs), u32(off), u16(0))));
+    return new Blob(parts, { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+  }
+  function xesc(v) { return String(v == null ? '' : v).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }).replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, ''); }
+  function colL(i) { var s = ''; i++; while (i) { var m = (i - 1) % 26; s = String.fromCharCode(65 + m) + s; i = (i - m - 1) / 26; } return s; }
+  var XLSX_STYLES = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">' +
+    '<fonts count="5"><font><sz val="11"/><name val="Microsoft JhengHei"/></font><font><b/><sz val="16"/><color rgb="FFFFFFFF"/><name val="Microsoft JhengHei"/></font>' +
+    '<font><b/><sz val="11"/><color rgb="FFFFFFFF"/><name val="Microsoft JhengHei"/></font><font><b/><sz val="11"/><color rgb="FF1F4E78"/><name val="Microsoft JhengHei"/></font>' +
+    '<font><sz val="10"/><color rgb="FF595959"/><name val="Microsoft JhengHei"/></font></fonts>' +
+    '<fills count="5"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill>' +
+    '<fill><patternFill patternType="solid"><fgColor rgb="FF1F4E78"/><bgColor indexed="64"/></patternFill></fill>' +
+    '<fill><patternFill patternType="solid"><fgColor rgb="FFD9EAF7"/><bgColor indexed="64"/></patternFill></fill>' +
+    '<fill><patternFill patternType="solid"><fgColor rgb="FFFFF8E1"/><bgColor indexed="64"/></patternFill></fill></fills>' +
+    '<borders count="2"><border><left/><right/><top/><bottom/><diagonal/></border><border><left style="thin"><color rgb="FF9FB7CC"/></left><right style="thin"><color rgb="FF9FB7CC"/></right><top style="thin"><color rgb="FF9FB7CC"/></top><bottom style="thin"><color rgb="FF9FB7CC"/></bottom><diagonal/></border></borders>' +
+    '<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="12">' +
+    '<xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>' +                                                                                                   // 0 一般
+    '<xf numFmtId="0" fontId="1" fillId="2" borderId="0" xfId="0" applyFont="1" applyFill="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf>' +        // 1 標題
+    '<xf numFmtId="0" fontId="4" fillId="0" borderId="0" xfId="0" applyFont="1" applyAlignment="1"><alignment vertical="center"/></xf>' +                                         // 2 說明
+    '<xf numFmtId="0" fontId="2" fillId="2" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center" wrapText="1"/></xf>' + // 3 表頭
+    '<xf numFmtId="0" fontId="3" fillId="3" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment vertical="center"/></xf>' +           // 4 品項列
+    '<xf numFmtId="0" fontId="0" fillId="0" borderId="1" xfId="0" applyBorder="1" applyAlignment="1"><alignment vertical="center"/></xf>' +                                       // 5 文字
+    '<xf numFmtId="0" fontId="0" fillId="0" borderId="1" xfId="0" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf>' +                   // 6 置中
+    '<xf numFmtId="1" fontId="0" fillId="0" borderId="1" xfId="0" applyNumberFormat="1" applyBorder="1" applyAlignment="1"><alignment horizontal="right" vertical="center"/></xf>' + // 7 數字
+    '<xf numFmtId="1" fontId="0" fillId="4" borderId="1" xfId="0" applyNumberFormat="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf>' + // 8 填寫欄
+    '<xf numFmtId="0" fontId="3" fillId="3" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment vertical="center"/></xf>' +           // 9 合計字
+    '<xf numFmtId="1" fontId="3" fillId="3" borderId="1" xfId="0" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="right" vertical="center"/></xf>' + // 10 合計數
+    '<xf numFmtId="0" fontId="4" fillId="0" borderId="0" xfId="0" applyFont="1" applyAlignment="1"><alignment horizontal="right" vertical="center"/></xf>' +                    // 11 說明靠右
+    '</cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>';
+  function xlsxSheet(sc, loc, cat, asOf) {
+    var rows = [], merges = [], R = 0, W = 7;
+    var row = function (cells, ht) {
+      R++;
+      rows.push('<row r="' + R + '"' + (ht ? ' ht="' + ht + '" customHeight="1"' : '') + '>' + cells.map(function (c, i) {
+        var ref = colL(i) + R; if (!c) return '';
+        if (c.f) return '<c r="' + ref + '" s="' + c.s + '"><f>' + xesc(c.f) + '</f></c>';
+        if (typeof c.v === 'number') return '<c r="' + ref + '" s="' + c.s + '"><v>' + c.v + '</v></c>';
+        if (c.v === '' || c.v == null) return '<c r="' + ref + '" s="' + c.s + '"/>';
+        return '<c r="' + ref + '" s="' + c.s + '" t="inlineStr"><is><t xml:space="preserve">' + xesc(c.v) + '</t></is></c>';
+      }).join('') + '</row>');
+      return R;
+    };
+    var span = function (v, s, n) { var a = [{ v: v, s: s }]; for (var i = 1; i < n; i++) a.push({ v: '', s: s }); return a; };
+    var mg = function (a, b) { merges.push('<mergeCell ref="' + a + '"' + (b ? '' : '') + '/>'); };
+    row(span(sc.co + ' 制服盤點表（' + loc + '）', 1, W), 34); mg('A1:G1');
+    row(span('盤點地點：' + loc + (cat ? '　品項：' + cat : ''), 2, 4).concat(span('帳上數量時間：' + asOf, 11, 3)), 22); mg('A2:D2'); mg('E2:G2');
+    row(['項次', '料號', '品名', '帳上數量', '實盤數量', '差異', '備註'].map(function (h) { return { v: h, s: 3 }; }), 24);
+    var first = R + 1, last = '', n = 0;
+    sc.list.forEach(function (r) {
+      if (!(loc in r.q)) return;
+      if (r.item !== last) { last = r.item; var g = row(span(r.item, 4, W), 22); mg('A' + g + ':G' + g); }
+      n++; var v = r.q[loc], k = R + 1;
+      row([{ v: n, s: 6 }, { v: r.sku, s: 5 }, { v: r.name, s: 5 }, v === null ? { v: '公式錯誤', s: 6 } : { v: v, s: 7 }, { v: '', s: 8 }, { f: 'IF(E' + k + '="","",E' + k + '-D' + k + ')', s: 8 }, { v: '', s: 5 }], 20);
+    });
+    var lastRow = R, t = R + 1;
+    row(span('合計（' + n + ' 個料號）', 9, 3).concat([{ f: 'SUM(D' + first + ':D' + lastRow + ')', s: 10 }, { f: 'IF(COUNT(E' + first + ':E' + lastRow + ')=0,"",SUM(E' + first + ':E' + lastRow + '))', s: 10 }, { f: 'IF(E' + t + '="","",E' + t + '-D' + t + ')', s: 10 }, { v: '', s: 10 }]), 24); mg('A' + t + ':C' + t);
+    R++;
+    var sg = row(span('盤點人：＿＿＿＿＿＿', 2, 3).concat(span('複核人：＿＿＿＿＿＿', 2, 2)).concat(span('盤點日期：　　年　　月　　日', 2, 2)), 30);
+    mg('A' + sg + ':C' + sg); mg('D' + sg + ':E' + sg); mg('F' + sg + ':G' + sg);
+    var widths = [7, 18, 40, 11, 11, 9, 24];
+    return '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">' +
+      '<sheetPr><pageSetUpPr fitToPage="1"/></sheetPr><sheetViews><sheetView workbookViewId="0"><pane ySplit="3" topLeftCell="A4" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews>' +
+      '<sheetFormatPr defaultRowHeight="18"/><cols>' + widths.map(function (w, i) { return '<col min="' + (i + 1) + '" max="' + (i + 1) + '" width="' + w + '" customWidth="1"/>'; }).join('') + '</cols>' +
+      '<sheetData>' + rows.join('') + '</sheetData><mergeCells count="' + merges.length + '">' + merges.join('') + '</mergeCells>' +
+      '<pageMargins left="0.4" right="0.4" top="0.5" bottom="0.5" header="0.3" footer="0.3"/><pageSetup paperSize="9" orientation="portrait" fitToWidth="1" fitToHeight="0"/></worksheet>';
+  }
+  function xlsxStock() {
+    if (!STOCK) { toast('庫存資料還沒讀到'); return; }
+    var sc = stockScope(), sel = $('sLoc').value, cat = $('sCat').value, enc = new TextEncoder(), used = {};
+    var locs = sel ? [sel] : sc.locs.filter(function (l) { return l === '總倉' || sc.list.some(function (r) { return r.q[l]; }); });
+    var names = locs.map(function (l) { var b = String(l).replace(/[\[\]:*?\/\\]/g, '').slice(0, 28) || '工作表', n = b, i = 2; while (used[n]) n = b + i++; used[n] = 1; return n; });
+    var X = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>';
+    var files = [
+      { name: '[Content_Types].xml', data: enc.encode(X + '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/>' +
+        '<Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>' +
+        locs.map(function (l, i) { return '<Override PartName="/xl/worksheets/sheet' + (i + 1) + '.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>'; }).join('') + '</Types>') },
+      { name: '_rels/.rels', data: enc.encode(X + '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>') },
+      { name: 'xl/workbook.xml', data: enc.encode(X + '<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets>' +
+        names.map(function (n, i) { return '<sheet name="' + xesc(n) + '" sheetId="' + (i + 1) + '" r:id="rId' + (i + 1) + '"/>'; }).join('') + '</sheets><definedNames>' +
+        names.map(function (n, i) { return '<definedName name="_xlnm.Print_Titles" localSheetId="' + i + '">\'' + xesc(n) + '\'!$1:$3</definedName>'; }).join('') + '</definedNames></workbook>') },
+      { name: 'xl/_rels/workbook.xml.rels', data: enc.encode(X + '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">' +
+        locs.map(function (l, i) { return '<Relationship Id="rId' + (i + 1) + '" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet' + (i + 1) + '.xml"/>'; }).join('') +
+        '<Relationship Id="rId' + (locs.length + 1) + '" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>') },
+      { name: 'xl/styles.xml', data: enc.encode(XLSX_STYLES) }
+    ].concat(locs.map(function (l, i) { return { name: 'xl/worksheets/sheet' + (i + 1) + '.xml', data: enc.encode(xlsxSheet(sc, l, cat, STOCK.asOf || stamp())) }; }));
+    var blob = zipStore(files), a = document.createElement('a');
+    a.href = URL.createObjectURL(blob); a.download = sc.co + '_盤點表_' + stamp().replace(/[: ]/g, '').replace(/-/g, '') + '.xlsx';
+    document.body.appendChild(a); a.click(); setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+    toast('已下載 ' + sc.co + ' 盤點表（' + locs.length + ' 個地點）');
+  }
   window.__printStock = printStock;
   document.addEventListener('click', function (ev) {
     var b = ev.target.closest('button'); if (!b) return;
-    if (b.id === 'eGo') loadEmp(); else if (b.id === 'ePrint') printSheets(); else if (b.id === 'sPrint') printStock(); else if (b.id === 'sCsv') csvStock();
+    if (b.id === 'eGo') loadEmp(); else if (b.id === 'ePrint') printSheets(); else if (b.id === 'sPrint') printStock(); else if (b.id === 'sCsv') xlsxStock();
     else if (b.id === 'eNew') newEmpOpen(); else if (b.id === 'nSend') newEmpSend(); else if (b.id === 'nCancel') { $('nBox').hidden = true; }
   });
   document.addEventListener('click', function (ev) {
