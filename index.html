@@ -156,6 +156,13 @@ td{padding:4px;vertical-align:top}
 .esec h3{margin:0 0 8px;font-size:17px}
 .sl .short{color:var(--red);font-weight:700}
 .erow.has{cursor:pointer}
+.nbox h3{margin:0 0 4px;font-size:18px}
+.nbox fieldset{border:1px solid var(--line);border-radius:12px;padding:10px 14px 2px;margin:0 0 12px}
+.nbox legend{font-size:13px;color:var(--mute);padding:0 6px}
+.nbox .chk{margin:0 0 12px;display:flex;gap:8px;align-items:center}
+.ebox{width:100%;border-collapse:collapse;margin-top:8px}
+.ebox th,.ebox td{border-bottom:1px solid var(--line);padding:6px 8px;font-size:14px;text-align:start}
+.ebox th{width:96px;color:var(--mute);font-weight:500;white-space:nowrap}
 .erow.has:hover td{background:var(--soft)}
 .car{display:inline-block;transition:transform .15s;color:var(--mute)}
 .erow.open .car{transform:rotate(90deg)}
@@ -334,9 +341,38 @@ td{padding:4px;vertical-align:top}
       <div class="stockbar">
         <label class="f">員工（輸入編號或姓名）<input id="eQ" list="empList" autocomplete="off" placeholder="例如 PCAD01007 或 王舒齡"></label>
         <button class="btn" id="eGo" type="button">查詢</button>
+        <button class="btn ghost" id="eNew" type="button" hidden>＋ 新增員工</button>
       </div>
       <datalist id="empList"></datalist>
       <div id="emsg" class="msg"></div>
+    </div>
+    <div class="panel nbox" id="nBox" hidden>
+      <h3>新增員工</h3>
+      <p class="sub">送出後會建立「新增員工」申請，核准人核准後才會加入員工名單；加入後發放登記、應發數量與員工明細都會自動出現這位員工。</p>
+      <fieldset><legend>基本資料</legend><div class="grid">
+        <label class="f">員工編號<input id="nId" autocomplete="off" placeholder="例如 PCTN02020"></label>
+        <label class="f">姓名<input id="nName" autocomplete="off"></label>
+        <label class="f">性別<select id="nSex"><option value="">請選擇</option><option>男</option><option>女</option></select></label>
+        <label class="f">所屬公司<input id="nCo" list="coList" autocomplete="off"></label>
+        <label class="f">部門單位<input id="nDept" autocomplete="off" placeholder="例如 營業部、Kia-永康所"></label>
+        <label class="f">職稱<input id="nTitle" autocomplete="off" placeholder="例如 銷售顧問、技師"></label>
+        <label class="f">據點<input id="nSite" autocomplete="off" placeholder="例如 SS－永康所、YK－永康"></label>
+      </div></fieldset>
+      <datalist id="coList"><option value="百皇汽車股份有限公司"><option value="上尚投資控股股份有限公司"></datalist>
+      <fieldset><legend>配發職務（決定應發哪些制服）</legend><div class="grid">
+        <label class="f">規則組<select id="nG1"></select></label>
+        <label class="f">職務類別<select id="nR1"></select></label>
+        <label class="f">起算日（通常是到職日）<input id="nD1" type="date"></label>
+      </div></fieldset>
+      <label class="chk"><input type="checkbox" id="nTwo">同時在另一家公司配發（例如主管加發其他品牌）</label>
+      <fieldset id="nSet2" hidden><legend>第二家公司的配發職務</legend><div class="grid">
+        <label class="f">規則組<select id="nG2"></select></label>
+        <label class="f">職務類別<select id="nR2"></select></label>
+        <label class="f">起算日<input id="nD2" type="date"></label>
+      </div></fieldset>
+      <div class="grid" id="nBrandRow" hidden><label class="f">SS 銷售顧問品牌組（POLO、訂製西裝只能領這組）<select id="nBrand"><option value="">請選擇</option></select></label></div>
+      <div class="row"><button class="btn" id="nSend" type="button">送出申請</button><button class="btn ghost" id="nCancel" type="button">取消</button></div>
+      <div id="nmsg" class="msg"></div>
     </div>
     <div id="eOut"></div>
   </section>
@@ -551,7 +587,7 @@ td{padding:4px;vertical-align:top}
   }
 
   /* ---- 待我核准 ---- */
-  var TYPE_BADGE = { '匯入': 'b-blue', '補登': 'b-blue', '作廢': 'b-amber', '更正': 'b-amber', '前期更正': 'b-amber', '覆核': 'b-plain' };
+  var TYPE_BADGE = { '新增員工': 'b-blue', '匯入': 'b-blue', '補登': 'b-blue', '作廢': 'b-amber', '更正': 'b-amber', '前期更正': 'b-amber', '覆核': 'b-plain' };
   function linesTable(L) {
     return '<div class="scroll"><table class="mini" style="min-width:720px"><thead><tr><th>日期</th><th>類型</th><th>員工</th><th>料號</th><th>數量</th><th>地點</th><th>依據／單號</th><th>備註</th></tr></thead><tbody>' +
       L.map(function (x) { return '<tr><td>' + esc(x.date) + '</td><td>' + esc(x.type) + '</td><td>' + esc(x.emp) + '</td><td>' + esc(x.sku) + '</td><td>' + esc(x.qty) + '</td><td>' + esc(x.loc) + (x.toLoc ? '→' + esc(x.toLoc) : '') + '</td><td>' + esc([x.basis, x.ref].filter(String).join('／')) + '</td><td>' + esc(x.note) + '</td></tr>'; }).join('') + '</tbody></table></div>';
@@ -569,7 +605,7 @@ td{padding:4px;vertical-align:top}
           '<span class="badge ' + (x.status === '寫入失敗' ? 'b-red' : (TYPE_BADGE[x.type] || 'b-plain')) + '">' + esc(x.status === '寫入失敗' ? '上次寫入失敗' : x.type) + '</span>' +
           '<div class="body"><div>原因：' + esc(x.reason) + '</div>' + (x.orig ? txBox(x.orig, '原交易') : (x.ref ? '<div class="msg bad">帳本中找不到原交易</div>' : '')) +
           (x.lines && x.lines.length ? '<p class="sub" style="margin:8px 0 4px">' + (x.type === '更正' ? '更正後內容（空白＝沿用原交易）' : '明細') + (x.rows > x.lines.length ? '（前 ' + x.lines.length + ' 列，共 ' + x.rows + ' 列）' : '') + '</p>' + linesTable(x.lines) : '') +
-          (x.legacy ? '<p class="sub">' + esc(x.legacy) + '</p>' : '') + (x.msg ? '<p class="sub">上次訊息：' + esc(x.msg) + '</p>' : '') +
+          (x.newEmp ? newEmpBox(x.newEmp) : '') + (x.legacy ? '<p class="sub">' + esc(x.legacy) + '</p>' : '') + (x.msg ? '<p class="sub">上次訊息：' + esc(x.msg) + '</p>' : '') +
           '<div class="row" style="margin-top:12px"><button type="button" class="btn" data-id="' + esc(x.id) + '" data-ap="1">核准</button><button type="button" class="btn red" data-id="' + esc(x.id) + '" data-ap="0">退回</button></div></div></article>';
       }).join('');
     }, function (r) { show($('pmsg'), 'bad', r.msg); $('plist').innerHTML = ''; });
@@ -723,7 +759,54 @@ td{padding:4px;vertical-align:top}
   }
 
   /* ---- 員工明細（v0.11） ---- */
+  function newEmpBox(d) {
+    var e = d.emp || {}, gn = { KIA: 'Kia', SS: 'SS' }, row = function (k, v) { return v ? '<tr><th>' + esc(k) + '</th><td>' + esc(v) + '</td></tr>' : ''; };
+    return '<table class="ebox">' + row('員工編號', e.id) + row('姓名', e.name) + row('性別', e.sex) + row('所屬公司', e.company) + row('部門單位', e.dept) + row('職稱', e.title) + row('據點', e.site) +
+      (d.periods || []).map(function (p, i) { return row('配發職務 ' + (i + 1), (gn[p.group] || p.group) + '｜' + p.role + '（' + p.from + ' 起）'); }).join('') + row('SS 品牌組', e.brand) + '</table>';
+  }
+  function roleOpts(g, sel) { var R = (META && META.roles) || {}; $(sel).innerHTML = opts(R[g] || [], '請選擇'); }
+  function newEmpSync() {
+    var R = (META && META.roles) || {}, gs = Object.keys(R);
+    if (!$('nG1').options.length) { $('nG1').innerHTML = opts(gs, '請選擇'); $('nBrand').innerHTML = opts((META && META.brandGroups) || [], '請選擇'); }
+    var g2 = gs.filter(function (g) { return g !== $('nG1').value; });
+    if ($('nG2').dataset.for !== $('nG1').value) { $('nG2').innerHTML = opts(g2); $('nG2').dataset.for = $('nG1').value; roleOpts($('nG2').value, 'nR2'); }
+    $('nSet2').hidden = !$('nTwo').checked;
+    var sales = ($('nG1').value === 'SS' && $('nR1').value === '銷售顧問') || ($('nTwo').checked && $('nG2').value === 'SS' && $('nR2').value === '銷售顧問');
+    $('nBrandRow').hidden = !sales; if (!sales) $('nBrand').value = '';
+  }
+  function newEmpOpen() {
+    $('nBox').hidden = false; $('nmsg').className = 'msg';
+    if (!$('nD1').value) $('nD1').value = META.today; if (!$('nD2').value) $('nD2').value = META.today;
+    newEmpSync(); $('nId').focus();
+  }
+  function newEmpReset() {
+    ['nId', 'nName', 'nCo', 'nDept', 'nTitle', 'nSite'].forEach(function (k) { $(k).value = ''; });
+    $('nSex').value = ''; $('nG1').value = ''; $('nR1').innerHTML = ''; $('nTwo').checked = false; $('nBrand').value = ''; $('nD1').value = META.today; $('nD2').value = META.today; $('nG2').dataset.for = '-'; newEmpSync();
+  }
+  function newEmpSend() {
+    var ps = [{ group: $('nG1').value, role: $('nR1').value, from: $('nD1').value, why: '到職' }];
+    if ($('nTwo').checked) ps.push({ group: $('nG2').value, role: $('nR2').value, from: $('nD2').value, why: '加發（同時在另一家公司配發）' });
+    var e = { id: $('nId').value.trim().toUpperCase(), name: $('nName').value.trim(), sex: $('nSex').value, company: $('nCo').value.trim(), dept: $('nDept').value.trim(), title: $('nTitle').value.trim(), site: $('nSite').value.trim(), brand: $('nBrand').value };
+    var errs = [];
+    if (!e.id) errs.push('未填員工編號'); if (!e.name) errs.push('未填姓名'); if (!e.sex) errs.push('未選性別');
+    ps.forEach(function (p, i) { if (!p.group || !p.role) errs.push('第 ' + (i + 1) + ' 筆配發職務未選完整'); if (!p.from) errs.push('第 ' + (i + 1) + ' 筆起算日未填'); });
+    if (!$('nBrandRow').hidden && !e.brand) errs.push('SS 銷售顧問要選品牌組');
+    if (e.id && ((META && META.allEmps) || []).some(function (x) { return x.split(' ')[0].toUpperCase() === e.id; })) errs.push('員工編號 ' + e.id + ' 已在名單中');
+    if (errs.length) { show($('nmsg'), 'bad', '未送出：\n' + errs.join('\n')); return; }
+    $('nSend').disabled = true; show($('nmsg'), 'warn', '送出中…');
+    call('newemp', { emp: e, periods: ps }, function (r) {
+      $('nSend').disabled = false; show($('nmsg'), r.ok ? 'ok' : 'bad', r.msg || (r.ok ? '已送出' : '送出失敗'));
+      if (r.ok) { newEmpReset(); counts(); }
+    }, function (r) { $('nSend').disabled = false; show($('nmsg'), 'bad', r.msg || '送出失敗'); });
+  }
+  document.addEventListener('change', function (ev) {
+    var id = ev.target.id;
+    if (id === 'nG1') { roleOpts($('nG1').value, 'nR1'); }
+    if (id === 'nG2') { roleOpts($('nG2').value, 'nR2'); }
+    if (['nG1', 'nR1', 'nG2', 'nR2', 'nTwo'].indexOf(id) >= 0) newEmpSync();
+  });
   function empInit() {
+    $('eNew').hidden = !(ME && ME.canSubmit);
     var dl = $('empList'); if (dl.options.length || !META) return;
     dl.innerHTML = (META.allEmps || []).map(function (x) { return '<option value="' + esc(x) + '">'; }).join('');
   }
@@ -870,6 +953,7 @@ td{padding:4px;vertical-align:top}
   document.addEventListener('click', function (ev) {
     var b = ev.target.closest('button'); if (!b) return;
     if (b.id === 'eGo') loadEmp(); else if (b.id === 'ePrint') printSheets(); else if (b.id === 'sPrint') printStock(); else if (b.id === 'sCsv') csvStock();
+    else if (b.id === 'eNew') newEmpOpen(); else if (b.id === 'nSend') newEmpSend(); else if (b.id === 'nCancel') { $('nBox').hidden = true; }
   });
   document.addEventListener('click', function (ev) {
     var r = ev.target.closest('tr.erow.has'); if (!r) return;
