@@ -26,7 +26,7 @@ button,select,input,textarea{font:inherit;color:inherit}
 .ibtn{min-height:44px;border-radius:12px;border:0;background:#ffffff1f;color:#fff;cursor:pointer;padding:0 14px;font-size:15px}
 .ibtn:hover{background:#ffffff33}
 #finding{font-size:clamp(16px,2.1vw,19px);color:var(--lime);margin:14px 0 18px;font-weight:500;min-height:1.5em}
-.tabs{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px}
+.tabs{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:8px}
 .tab{background:#ffffff14;border:0;border-radius:14px 14px 0 0;color:#e4efe9;padding:12px 12px 14px;text-align:start;cursor:pointer}
 .tab:hover{background:#ffffff24}
 .tab .num{display:block;font-size:clamp(22px,4vw,34px);font-weight:700;color:#fff}
@@ -37,7 +37,7 @@ button,select,input,textarea{font:inherit;color:inherit}
 .tab[aria-selected=true] .num{color:var(--ink)}
 .tab[aria-selected=true].hot .num{color:var(--red)}
 .tab[aria-selected=true] small{color:var(--mute)}
-@media(max-width:640px){.tabs{grid-template-columns:repeat(6,minmax(64px,1fr));overflow-x:auto}.tab{padding:8px 8px 10px}.tab span{font-size:12px}.tab small{display:none}}
+@media(max-width:640px){.tabs{grid-template-columns:repeat(7,minmax(64px,1fr));overflow-x:auto}.tab{padding:8px 8px 10px}.tab span{font-size:12px}.tab small{display:none}}
 /* main */
 main{padding:22px 0 90px}
 .head{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:end;justify-content:space-between;margin-bottom:14px}
@@ -137,6 +137,43 @@ td{padding:4px;vertical-align:top}
 .lab{display:block;font-size:11px;color:var(--mute);font-weight:400}
 .oth{display:block;font-size:11px;color:var(--amber);font-weight:600}
 .cosel{margin-bottom:12px}
+.segrow{display:flex;flex-wrap:wrap;gap:0 12px;align-items:center}
+.sl{width:100%;min-width:560px}
+.sl th,.sl td{padding:8px 10px;border-bottom:1px solid var(--line);font-size:14px;text-align:start;vertical-align:top}
+.sl th{font-size:12px;color:var(--mute);font-weight:600}
+.sl .n{text-align:end;font-variant-numeric:tabular-nums;white-space:nowrap}
+.sl td.q{font-weight:700;font-size:16px}
+.sl .sku{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:13px;white-space:nowrap}
+.sl .zero{color:var(--mute);font-weight:400}
+.sl .neg,.sl .bad{color:var(--red)}
+.sl .locs{font-size:12px;color:var(--mute)}
+.ehead{display:flex;flex-wrap:wrap;gap:6px 18px;align-items:baseline}
+.ehead h3{margin:0;font-size:20px}
+.ehead span{color:var(--mute);font-size:14px}
+.eper{margin:8px 0 0;padding:0;list-style:none;display:flex;flex-wrap:wrap;gap:6px}
+.eper li{background:var(--soft);border-radius:999px;padding:4px 12px;font-size:13px}
+.esec{margin-top:12px}
+.esec h3{margin:0 0 8px;font-size:17px}
+.sl .short{color:var(--red);font-weight:700}
+.bat{border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin-top:10px}
+.bat>label{display:flex;gap:10px;align-items:center;font-weight:600;cursor:pointer;flex-wrap:wrap}
+.bat>label small{font-weight:400;color:var(--mute)}
+.bat input{width:18px;height:18px}
+.ebar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between}
+#printArea{display:none}
+@media print{body>*:not(#printArea){display:none!important}#printArea{display:block!important}@page{size:A4;margin:14mm}}
+.pg{color:#000;font-size:11pt;page-break-after:always;break-after:page}
+.pg:last-child{page-break-after:auto;break-after:auto}
+.pg h1{font-size:17pt;text-align:center;margin:0 0 4mm}
+.pg table{width:100%;border-collapse:collapse;margin-top:3mm}
+.pg th,.pg td{border:1px solid #000;padding:2mm 2.5mm;font-size:10.5pt;text-align:start}
+.pg th{background:#eee}
+.pg .info td{border:1px solid #000}
+.pg .info th{width:15%}
+.pg .c{text-align:center}
+.pg .stmt{margin:5mm 0 10mm;font-size:10.5pt}
+.pg .sig{display:grid;grid-template-columns:repeat(3,1fr);gap:8mm;margin-top:6mm}
+.pg .sig div{border-top:1px solid #000;padding-top:2mm;text-align:center;font-size:10.5pt}
 .cosel label{font-size:16px;padding:10px 22px}
 </style>
 </head>
@@ -159,6 +196,7 @@ td{padding:4px;vertical-align:top}
       <button class="tab" role="tab" data-v="pending" aria-selected="false"><b class="num" id="nPend">–</b><span>待我核准</span><small id="sPend"></small></button>
       <button class="tab" role="tab" data-v="mine" aria-selected="false"><b class="num" id="nMine">–</b><span>我的紀錄</span><small id="sMine"></small></button>
       <button class="tab" role="tab" data-v="stock" aria-selected="false"><b class="num" id="nStock">–</b><span>庫存</span><small id="sStock"></small></button>
+      <button class="tab" role="tab" data-v="emp" aria-selected="false"><b class="num">☰</b><span>員工明細</span><small>領取紀錄・簽收單</small></button>
     </nav>
   </div>
 </header>
@@ -249,7 +287,8 @@ td{padding:4px;vertical-align:top}
   <!-- 庫存 -->
   <section id="v-stock" class="hide">
     <div class="head"><div><h2>庫存</h2><p>數量來自試算表「庫存」表的公式，只計入檢查通過的交易。這裡只能查看，不能修改。</p></div><p class="sub" id="sAsOf"></p></div>
-    <div class="seg cosel" role="radiogroup" aria-label="公司"><label><input type="radio" name="sco" value="KIA" checked>Kia</label><label><input type="radio" name="sco" value="SS">SS</label></div>
+    <div class="segrow"><div class="seg cosel" role="radiogroup" aria-label="公司"><label><input type="radio" name="sco" value="KIA" checked>Kia</label><label><input type="radio" name="sco" value="SS">SS</label></div>
+    <div class="seg" role="radiogroup" aria-label="顯示方式"><label><input type="radio" name="sview" value="list" checked>料號清單</label><label><input type="radio" name="sview" value="mx">尺寸對照表</label></div></div>
     <div class="stockbar">
       <label class="f">搜尋料號或品名<input id="sQ" type="search" placeholder="料號或品名，例如 POLO、JK" autocomplete="off"></label>
       <label class="f">地點<select id="sLoc"></select></label>
@@ -260,8 +299,23 @@ td{padding:4px;vertical-align:top}
     <div class="kpis" id="sKpi"></div>
     <div id="slist"></div>
   </section>
+
+  <!-- 員工明細 -->
+  <section id="v-emp" class="hide">
+    <div class="head"><div><h2>員工明細</h2><p>查看員工的應發、已發與每一筆領取紀錄，並可列印簽收單。數量來自試算表公式，這裡只能查看，不能修改。</p></div></div>
+    <div class="panel">
+      <div class="stockbar">
+        <label class="f">員工（輸入編號或姓名）<input id="eQ" list="empList" autocomplete="off" placeholder="例如 PCAD01007 或 王舒齡"></label>
+        <button class="btn" id="eGo" type="button">查詢</button>
+      </div>
+      <datalist id="empList"></datalist>
+      <div id="emsg" class="msg"></div>
+    </div>
+    <div id="eOut"></div>
+  </section>
 </main>
 <div id="toast" role="status"></div>
+<div id="printArea" aria-hidden="true"></div>
 
 <script>
 (function () {
@@ -271,7 +325,7 @@ td{padding:4px;vertical-align:top}
   /* ================================= */
 
   var META = null, ME = null, TOKEN = null, IDT = null, IDEXP = 0, LINES = 8, VIEW = 'issue';
-  var VIEWS = ['issue', 'bulk', 'fix', 'pending', 'mine', 'stock'];
+  var VIEWS = ['issue', 'bulk', 'fix', 'pending', 'mine', 'stock', 'emp'], EMP = null;
   var $ = function (id) { return document.getElementById(id); };
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function show(el, cls, text) { el.className = 'msg ' + cls; el.textContent = text; }
@@ -351,7 +405,7 @@ td{padding:4px;vertical-align:top}
     Array.prototype.forEach.call(document.querySelectorAll('.tab'), function (t) { t.setAttribute('aria-selected', t.getAttribute('data-v') === v); });
     VIEWS.forEach(function (x) { $('v-' + x).className = x === v ? '' : 'hide'; });
     if (location.hash.slice(1) !== v) history.replaceState(null, '', '#' + v);
-    if (v === 'pending') loadPending(); if (v === 'mine') loadMine(); if (v === 'stock') loadStock();
+    if (v === 'pending') loadPending(); if (v === 'mine') loadMine(); if (v === 'stock') loadStock(); if (v === 'emp') empInit();
   }
 
   /* ---- 發放登記 ---- */
@@ -571,9 +625,11 @@ td{padding:4px;vertical-align:top}
   }
   function sizeKey(l) { var m = String(l).match(/(XS|\dXL|\dL|XL|S|M|L)\)?$/), i = m ? SIZE_ORDER.indexOf(m[1]) : -1; if (i < 0 || /訂製/.test(l)) i = 99; return i * 1000 + (parseFloat(String(l).replace(/^#/, '')) || 0); }
   function sizeCol(l) { if (/訂製/.test(l)) return '訂製'; var m = String(l).match(/(XS|\dXL|\dL|XL|S|M|L)\)?$/); return m ? m[1] : l; }
+  function stockView() { var r = document.querySelector('input[name=sview]:checked'); return r ? r.value : 'list'; }
   function stockCo() { var r = document.querySelector('input[name=sco]:checked'); return r ? r.value : 'KIA'; }
   function stockFilters() {
-    if (!stockFilters.init) { stockFilters.init = 1; try { var c = localStorage.getItem('stockCo'); var r = c && document.querySelector('input[name=sco][value="' + c + '"]'); if (r) r.checked = true; } catch (e) {} }
+    if (!stockFilters.init) { stockFilters.init = 1; try { var c = localStorage.getItem('stockCo'); var r = c && document.querySelector('input[name=sco][value="' + c + '"]'); if (r) r.checked = true;
+      var w = localStorage.getItem('stockView'); var r2 = w && document.querySelector('input[name=sview][value="' + w + '"]'); if (r2) r2.checked = true; } catch (e) {} }
     var co = stockCo(), loc0 = $('sLoc').value, cat0 = $('sCat').value, locs = [], cats = [];
     STOCK.rows.forEach(function (x) {
       if (x.group !== co) return;
@@ -592,8 +648,9 @@ td{padding:4px;vertical-align:top}
     STOCK.rows.forEach(function (x) {
       if (x.group !== co || (loc && x.loc !== loc) || (cat && x.item !== cat)) return;
       if (q && (x.sku + ' ' + x.name).toLowerCase().indexOf(q) < 0) return;
-      var s = sk[x.sku] || (sk[x.sku] = { sku: x.sku, name: x.name, item: x.item || '未分類', ok: 0, other: 0, err: 0, oloc: [] });
-      if (x.qty === null) { s.err++; return; }
+      var s = sk[x.sku] || (sk[x.sku] = { sku: x.sku, name: x.name, item: x.item || '未分類', ok: 0, other: 0, err: 0, oloc: [], locs: [] });
+      if (x.qty === null) { s.err++; s.locs.push('<i class="bad">' + esc(x.loc) + ' 公式錯誤</i>'); return; }
+      if (x.qty !== 0) s.locs.push(esc(x.loc) + ' ' + esc(x.qty) + (x.issuable ? '' : '（不可發）'));
       if (x.issuable) s.ok += x.qty; else { s.other += x.qty; if (x.qty) s.oloc.push(x.loc + ' ' + x.qty); }
     });
     var items = {}, nSku = 0, tot = 0, zero = 0;
@@ -616,6 +673,14 @@ td{padding:4px;vertical-align:top}
       if (!prods.length) return '';
       prods.sort(function (a, b) { return a.name.localeCompare(b.name, 'zh-Hant'); });
       var sizes = it.sizes.filter(function (z) { return prods.some(function (p) { return p.cells[z]; }); }).sort(function (a, b) { return sizeKey(a) - sizeKey(b); });
+      if (stockView() === 'list') {
+        var lr = [];
+        prods.forEach(function (p) { Object.keys(p.cells).sort(function (a, b) { return sizeKey(a) - sizeKey(b); }).forEach(function (z) { var c = p.cells[z]; if (!only || c.ok !== 0 || c.other !== 0 || c.err) lr.push(c); }); });
+        return '<section class="panel"><div class="shead"><h3>' + esc(it.name) + '</h3><span class="sub">可發 ' + it.tot + ' 件・' + lr.length + ' 個料號</span></div><div class="scroll"><table class="sl"><thead><tr><th>料號</th><th>品名</th><th class="n">可發</th><th class="n">其他區</th><th>各地點</th></tr></thead><tbody>' +
+          lr.map(function (c) {
+            return '<tr><td class="sku">' + esc(c.sku) + '</td><td>' + esc(c.name) + '</td><td class="n q' + (c.ok < 0 ? ' neg' : c.ok === 0 ? ' zero' : '') + '">' + c.ok + (c.err ? ' <i class="bad">？</i>' : '') + '</td><td class="n">' + (c.other ? esc(c.other) : '') + '</td><td class="locs">' + (c.locs.join('、') || '—') + '</td></tr>';
+          }).join('') + '</tbody></table></div></section>';
+      }
       var body = prods.map(function (p) {
         return '<tr><td>' + esc(p.name) + '</td>' + sizes.map(function (z) {
           var c = p.cells[z];
@@ -630,12 +695,92 @@ td{padding:4px;vertical-align:top}
     $('slist').innerHTML = cards ? '<div class="scards">' + cards + '</div>' : '<div class="empty"><b>沒有符合的品項</b>' + (only ? '可以取消「只看有庫存」，或' : '') + '清除搜尋、改選「全部品項」或「全部地點」。</div>';
   }
 
+  /* ---- 員工明細（v0.11） ---- */
+  function empInit() {
+    var dl = $('empList'); if (dl.options.length || !META) return;
+    dl.innerHTML = (META.allEmps || []).map(function (x) { return '<option value="' + esc(x) + '">'; }).join('');
+  }
+  function empPick(q) {
+    var all = (META && META.allEmps) || []; q = String(q || '').trim(); if (!q) return { err: '請輸入員工編號或姓名' };
+    if (all.indexOf(q) >= 0) return { v: q };
+    var lq = q.toLowerCase(), hit = all.filter(function (x) { return x.toLowerCase().indexOf(lq) >= 0; });
+    if (hit.length === 1) return { v: hit[0] };
+    return { err: hit.length ? '找到 ' + hit.length + ' 位符合的員工，請從清單選一位：' + hit.slice(0, 8).join('、') : '名單中沒有「' + q + '」' };
+  }
+  function loadEmp() {
+    var p = empPick($('eQ').value); if (p.err) { show($('emsg'), 'warn', p.err); return; }
+    $('eQ').value = p.v; show($('emsg'), 'warn', '讀取中…'); $('eGo').disabled = true;
+    call('emp', { emp: p.v }, function (r) {
+      $('eGo').disabled = false;
+      if (!r.ok) { show($('emsg'), 'bad', r.msg || '讀取失敗'); return; }
+      $('emsg').className = 'msg'; EMP = r; renderEmp();
+    }, function (r) { $('eGo').disabled = false; show($('emsg'), 'bad', r.msg || '讀取失敗'); });
+  }
+  function batchKey(t) { return t.date + '|' + (t.ref || t.id); }
+  function empBatches() {
+    var by = {}, order = [];
+    EMP.tx.forEach(function (t) { var k = batchKey(t); if (!by[k]) { by[k] = []; order.push(k); } by[k].push(t); });
+    return order.map(function (k) { return { key: k, rows: by[k] }; }).sort(function (a, b) { return a.key < b.key ? 1 : a.key > b.key ? -1 : 0; });
+  }
+  function uniq(a) { return a.filter(function (x, i) { return x && a.indexOf(x) === i; }); }
+  function renderEmp() {
+    var e = EMP.emp, gname = { KIA: 'Kia', SS: 'SS' };
+    var head = '<div class="panel"><div class="ehead"><h3>' + esc(e.name) + '</h3><span>' + esc(e.id) + '</span><span>' + esc(e.sex) + '</span><span>到職 ' + esc(e.start || '—') + '</span>' + (e.end ? '<span class="bad">離職 ' + esc(e.end) + '</span>' : '') + '</div>' +
+      '<ul class="eper">' + EMP.periods.map(function (p) { return '<li>' + esc(gname[p.group] || p.group) + '｜' + esc(p.role) + '（' + esc(p.from) + ' 起' + (p.to ? '，至 ' + esc(p.to) : '') + '）</li>'; }).join('') + '</ul></div>';
+    var ck = EMP.check.filter(function (c) { return c.due || c.got || c.hold || c.short || c.over; });
+    var tbl = ck.length ? '<div class="scroll"><table class="sl"><thead><tr><th>公司</th><th>品項</th><th class="n">累計應發</th><th class="n">累計已發</th><th class="n">目前持有</th><th class="n">尚缺</th><th class="n">超額</th><th>尺寸</th><th>判斷</th></tr></thead><tbody>' +
+      ck.map(function (c) { return '<tr><td>' + esc(gname[c.group] || c.group) + '</td><td>' + esc(c.item) + '</td><td class="n">' + c.due + '</td><td class="n">' + c.got + '</td><td class="n">' + c.hold + '</td><td class="n' + (c.short > 0 ? ' short' : '') + '">' + c.short + '</td><td class="n">' + (c.over || '') + '</td><td>' + esc(c.size) + '</td><td class="locs">' + esc(c.verdict) + '</td></tr>'; }).join('') +
+      '</tbody></table></div>' : '<p class="sub">目前沒有任何應發或已發的品項。</p>';
+    var bs = empBatches();
+    var list = bs.length ? bs.map(function (b) {
+      var r0 = b.rows[0], okRows = b.rows.filter(function (t) { return t.check.indexOf('OK') === 0; });
+      return '<div class="bat"><label><input type="checkbox" class="ebat" value="' + esc(b.key) + '"' + (okRows.length ? '' : ' disabled') + '>' + esc(r0.date) + '・' + esc(uniq(b.rows.map(function (t) { return t.type; })).join('、')) +
+        ' <small>' + esc(uniq(b.rows.map(function (t) { return t.loc; })).join('、')) + (r0.handler ? '・經辦 ' + esc(r0.handler) : '') + '・' + b.rows.length + ' 筆</small></label>' +
+        '<div class="scroll"><table class="sl"><thead><tr><th>交易編號</th><th>料號</th><th>品名</th><th class="n">數量</th><th>配發依據</th><th>檢查</th></tr></thead><tbody>' +
+        b.rows.map(function (t) { var ok = t.check.indexOf('OK') === 0; return '<tr><td class="sku">' + esc(t.id) + '</td><td class="sku">' + esc(t.sku) + '</td><td>' + esc(t.name) + '</td><td class="n q">' + esc(t.qty) + '</td><td>' + esc(t.basis) + '</td><td class="' + (ok ? 'locs' : 'bad') + '">' + esc(ok ? 'OK' : (t.check || '未生效')) + '</td></tr>'; }).join('') +
+        '</tbody></table></div></div>';
+    }).join('') : '<p class="sub">帳本中還沒有這位員工的交易。</p>';
+    $('eOut').innerHTML = head +
+      '<div class="panel esec"><h3>應發／已發</h3>' + tbl + '</div>' +
+      '<div class="panel esec"><div class="ebar"><h3>領取紀錄（' + EMP.tx.length + ' 筆）</h3><button class="btn" id="ePrint" type="button">列印勾選的簽收單</button></div>' +
+      '<p class="sub">同一天、同一張登記單的交易合併為一個批次。勾選要列印的批次後按「列印」；檢查未通過的交易不會印在簽收單上。</p>' + list + '</div>';
+  }
+  function signSheet(b) {
+    var e = EMP.emp, rows = b.rows.filter(function (t) { return t.check.indexOf('OK') === 0; }), gname = { KIA: 'Kia', SS: 'SS' };
+    var gs = uniq(rows.map(function (t) { return t.group; })), co = gs.map(function (g) { return gname[g] || g; }).join('／') || '';
+    var roles = EMP.periods.filter(function (p) { return !gs.length || gs.indexOf(p.group) >= 0; }).map(function (p) { return p.role; });
+    var ids = rows.map(function (t) { return t.id; }), tot = 0; rows.forEach(function (t) { tot += Number(t.qty) || 0; });
+    var cell = function (k, v) { return '<th>' + esc(k) + '</th><td>' + esc(v) + '</td>'; };
+    return '<div class="pg"><h1>' + esc(co) + ' 員工制服領用暨簽收單</h1>' +
+      '<table class="info"><tr>' + cell('員工姓名', e.name) + cell('員工編號', e.id) + cell('職務', uniq(roles).join('、') || e.role) + '</tr>' +
+      '<tr>' + cell('發放日期', rows[0].date) + cell('作業類型', uniq(rows.map(function (t) { return t.type; })).join('、')) + cell('庫存地點', uniq(rows.map(function (t) { return t.loc; })).join('、')) + '</tr>' +
+      '<tr>' + cell('經辦人', uniq(rows.map(function (t) { return t.handler; })).join('、')) + cell('配發依據', uniq(rows.map(function (t) { return t.basis; })).join('、') || '—') + cell('簽收單號', ids.length > 1 ? ids[0] + '～' + ids[ids.length - 1] : ids[0]) + '</tr></table>' +
+      '<table><thead><tr><th class="c">項次</th><th>料號</th><th>制服品項／尺寸</th><th class="c">數量</th><th class="c">本次實領</th><th>備註</th></tr></thead><tbody>' +
+      rows.map(function (t, i) { return '<tr><td class="c">' + (i + 1) + '</td><td>' + esc(t.sku) + '</td><td>' + esc(t.name) + '</td><td class="c">' + esc(t.qty) + '</td><td></td><td></td></tr>'; }).join('') +
+      '<tr><th colspan="3">合計</th><td class="c">' + tot + '</td><td></td><td></td></tr></tbody></table>' +
+      '<p class="stmt">本人確認已領取上列制服，品項、尺寸及數量均已核對無誤。若「本次實領」與數量不同，請於備註說明，並由經辦人另行登記。</p>' +
+      '<div class="sig"><div>員工簽名</div><div>簽收日期　　　年　　月　　日</div><div>經辦人簽名</div></div></div>';
+  }
+  function printSheets(noPrint) {
+    var keys = Array.prototype.map.call(document.querySelectorAll('.ebat:checked'), function (x) { return x.value; });
+    if (!keys.length) { toast('請先勾選要列印的批次'); return; }
+    $('printArea').innerHTML = empBatches().filter(function (b) { return keys.indexOf(b.key) >= 0; }).map(signSheet).join('');
+    if (!noPrint) window.print();
+  }
+  window.__printSheets = printSheets;
+  document.addEventListener('click', function (ev) {
+    var b = ev.target.closest('button'); if (!b) return;
+    if (b.id === 'eGo') loadEmp(); else if (b.id === 'ePrint') printSheets();
+  });
+  document.addEventListener('keydown', function (ev) { if (ev.target.id === 'eQ' && ev.key === 'Enter') { ev.preventDefault(); loadEmp(); } });
+
   /* ---- 事件 ---- */
   document.addEventListener('change', function (ev) {
     if (ev.target.name === 'bk') $('bkLabel').textContent = bkMode() === 'backfill' ? '補登原因' : '批次說明';
     if (ev.target.name === 'fx') { fxSetup(); $('fxmsg').className = 'msg'; $('fxOrig').innerHTML = ''; }
     if (ev.target.classList.contains('sku') || ev.target.classList.contains('loc')) updStk(ev.target.closest('tr'));
     if (['sLoc', 'sCat', 'sOnly'].indexOf(ev.target.id) >= 0) renderStock();
+    if (ev.target.name === 'sview') { try { localStorage.setItem('stockView', ev.target.value); } catch (e) {} renderStock(); }
     if (ev.target.name === 'sco') { try { localStorage.setItem('stockCo', ev.target.value); } catch (e) {} $('sCat').value = ''; stockFilters(); renderStock(); }
   });
   document.addEventListener('input', function (ev) { if (ev.target.id === 'sQ') renderStock(); });
