@@ -162,18 +162,25 @@ td{padding:4px;vertical-align:top}
 .ebar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between}
 #printArea{display:none}
 @media print{body>*:not(#printArea){display:none!important}#printArea{display:block!important}@page{size:A4;margin:14mm}}
-.pg{color:#000;font-size:11pt;page-break-after:always;break-after:page}
+.pg{color:#222;font-size:11pt;page-break-after:always;break-after:page;-webkit-print-color-adjust:exact;print-color-adjust:exact}
 .pg:last-child{page-break-after:auto;break-after:auto}
-.pg h1{font-size:17pt;text-align:center;margin:0 0 4mm}
-.pg table{width:100%;border-collapse:collapse;margin-top:3mm}
-.pg th,.pg td{border:1px solid #000;padding:2mm 2.5mm;font-size:10.5pt;text-align:start}
-.pg th{background:#eee}
-.pg .info td{border:1px solid #000}
-.pg .info th{width:15%}
-.pg .c{text-align:center}
-.pg .stmt{margin:5mm 0 10mm;font-size:10.5pt}
-.pg .sig{display:grid;grid-template-columns:repeat(3,1fr);gap:8mm;margin-top:6mm}
-.pg .sig div{border-top:1px solid #000;padding-top:2mm;text-align:center;font-size:10.5pt}
+.ss{width:100%;border-collapse:collapse;table-layout:fixed}
+.ss td,.ss th{border:1px solid #9fb7cc;padding:1.6mm 2mm;font-size:10.5pt;text-align:center;vertical-align:middle;overflow-wrap:anywhere}
+.ss .t1{background:#1f4e78;color:#fff;font-weight:700;font-size:16pt;height:12mm;border-color:#1f4e78}
+.ss .gap td{border:0;height:3mm;padding:0}
+.ss th{background:#d9eaf7;font-weight:700;color:#222;white-space:nowrap;padding:1.6mm 1mm}
+.ss td.v{background:#eaf3f8;text-align:start}
+.ss td.bt{background:#fff8e7;color:#1f4e78;font-weight:700}
+.ss td.nb{border:0;background:#fff}
+.ss .hd th{background:#1f4e78;color:#fff;border-color:#1f4e78;font-size:9.5pt}
+.ss .it td{background:#eaf3f8;height:9mm}
+.ss .it td.no{background:#f2f2f2}
+.ss .it td.nm{text-align:start}
+.ss td.num{text-align:end}
+.ss td.ok{background:#e2f0d9;font-weight:700}
+.ss td.stmt{background:#f2f2f2;color:#444;font-size:10pt;text-align:start;height:12mm}
+.ss td.sbox{height:20mm;vertical-align:bottom;background:#fff}
+.ss td.foot{background:#d9eaf7;color:#365f91;font-size:9pt}
 .cosel label{font-size:16px;padding:10px 22px}
 </style>
 </head>
@@ -716,7 +723,8 @@ td{padding:4px;vertical-align:top}
       $('emsg').className = 'msg'; EMP = r; renderEmp();
     }, function (r) { $('eGo').disabled = false; show($('emsg'), 'bad', r.msg || '讀取失敗'); });
   }
-  function batchKey(t) { return t.date + '|' + (t.ref || t.id); }
+  function batchKey(t) { return t.date; }   // 與舊表相同：同日同員工合併為一個發放批次
+  function batchNo(date) { return String(date).replace(/-/g, '') + '-' + EMP.emp.id; }
   function empBatches() {
     var by = {}, order = [];
     EMP.tx.forEach(function (t) { var k = batchKey(t); if (!by[k]) { by[k] = []; order.push(k); } by[k].push(t); });
@@ -726,6 +734,7 @@ td{padding:4px;vertical-align:top}
   function renderEmp() {
     var e = EMP.emp, gname = { KIA: 'Kia', SS: 'SS' };
     var head = '<div class="panel"><div class="ehead"><h3>' + esc(e.name) + '</h3><span>' + esc(e.id) + '</span><span>' + esc(e.sex) + '</span><span>到職 ' + esc(e.start || '—') + '</span>' + (e.end ? '<span class="bad">離職 ' + esc(e.end) + '</span>' : '') + '</div>' +
+      '<div class="ehead"><span>' + esc([e.company, e.dept, e.title, e.site].filter(Boolean).join('・')) + '</span></div>' +
       '<ul class="eper">' + EMP.periods.map(function (p) { return '<li>' + esc(gname[p.group] || p.group) + '｜' + esc(p.role) + '（' + esc(p.from) + ' 起' + (p.to ? '，至 ' + esc(p.to) : '') + '）</li>'; }).join('') + '</ul></div>';
     var ck = EMP.check.filter(function (c) { return c.due || c.got || c.hold || c.short || c.over; });
     var tbl = ck.length ? '<div class="scroll"><table class="sl"><thead><tr><th>公司</th><th>品項</th><th class="n">累計應發</th><th class="n">累計已發</th><th class="n">目前持有</th><th class="n">尚缺</th><th class="n">超額</th><th>尺寸</th><th>判斷</th></tr></thead><tbody>' +
@@ -734,7 +743,7 @@ td{padding:4px;vertical-align:top}
     var bs = empBatches();
     var list = bs.length ? bs.map(function (b) {
       var r0 = b.rows[0], okRows = b.rows.filter(function (t) { return t.check.indexOf('OK') === 0; });
-      return '<div class="bat"><label><input type="checkbox" class="ebat" value="' + esc(b.key) + '"' + (okRows.length ? '' : ' disabled') + '>' + esc(r0.date) + '・' + esc(uniq(b.rows.map(function (t) { return t.type; })).join('、')) +
+      return '<div class="bat"><label><input type="checkbox" class="ebat" value="' + esc(b.key) + '"' + (okRows.length ? '' : ' disabled') + '>發放批次 ' + esc(batchNo(r0.date)) + '・' + esc(uniq(b.rows.map(function (t) { return t.type; })).join('、')) +
         ' <small>' + esc(uniq(b.rows.map(function (t) { return t.loc; })).join('、')) + (r0.handler ? '・經辦 ' + esc(r0.handler) : '') + '・' + b.rows.length + ' 筆</small></label>' +
         '<div class="scroll"><table class="sl"><thead><tr><th>交易編號</th><th>料號</th><th>品名</th><th class="n">數量</th><th>配發依據</th><th>檢查</th></tr></thead><tbody>' +
         b.rows.map(function (t) { var ok = t.check.indexOf('OK') === 0; return '<tr><td class="sku">' + esc(t.id) + '</td><td class="sku">' + esc(t.sku) + '</td><td>' + esc(t.name) + '</td><td class="n q">' + esc(t.qty) + '</td><td>' + esc(t.basis) + '</td><td class="' + (ok ? 'locs' : 'bad') + '">' + esc(ok ? 'OK' : (t.check || '未生效')) + '</td></tr>'; }).join('') +
@@ -743,23 +752,37 @@ td{padding:4px;vertical-align:top}
     $('eOut').innerHTML = head +
       '<div class="panel esec"><h3>應發／已發</h3>' + tbl + '</div>' +
       '<div class="panel esec"><div class="ebar"><h3>領取紀錄（' + EMP.tx.length + ' 筆）</h3><button class="btn" id="ePrint" type="button">列印勾選的簽收單</button></div>' +
-      '<p class="sub">同一天、同一張登記單的交易合併為一個批次。勾選要列印的批次後按「列印」；檢查未通過的交易不會印在簽收單上。</p>' + list + '</div>';
+      '<p class="sub">同日同員工的異動合併為一個發放批次（與舊試算表相同）。勾選要列印的批次後按「列印」；檢查未通過的交易不會印在簽收單上。</p>' + list + '</div>';
   }
   function signSheet(b) {
-    var e = EMP.emp, rows = b.rows.filter(function (t) { return t.check.indexOf('OK') === 0; }), gname = { KIA: 'Kia', SS: 'SS' };
-    var gs = uniq(rows.map(function (t) { return t.group; })), co = gs.map(function (g) { return gname[g] || g; }).join('／') || '';
-    var roles = EMP.periods.filter(function (p) { return !gs.length || gs.indexOf(p.group) >= 0; }).map(function (p) { return p.role; });
-    var ids = rows.map(function (t) { return t.id; }), tot = 0; rows.forEach(function (t) { tot += Number(t.qty) || 0; });
-    var cell = function (k, v) { return '<th>' + esc(k) + '</th><td>' + esc(v) + '</td>'; };
-    return '<div class="pg"><h1>' + esc(co) + ' 員工制服領用暨簽收單</h1>' +
-      '<table class="info"><tr>' + cell('員工姓名', e.name) + cell('員工編號', e.id) + cell('職務', uniq(roles).join('、') || e.role) + '</tr>' +
-      '<tr>' + cell('發放日期', rows[0].date) + cell('作業類型', uniq(rows.map(function (t) { return t.type; })).join('、')) + cell('庫存地點', uniq(rows.map(function (t) { return t.loc; })).join('、')) + '</tr>' +
-      '<tr>' + cell('經辦人', uniq(rows.map(function (t) { return t.handler; })).join('、')) + cell('配發依據', uniq(rows.map(function (t) { return t.basis; })).join('、') || '—') + cell('簽收單號', ids.length > 1 ? ids[0] + '～' + ids[ids.length - 1] : ids[0]) + '</tr></table>' +
-      '<table><thead><tr><th class="c">項次</th><th>料號</th><th>制服品項／尺寸</th><th class="c">數量</th><th class="c">本次實領</th><th>備註</th></tr></thead><tbody>' +
-      rows.map(function (t, i) { return '<tr><td class="c">' + (i + 1) + '</td><td>' + esc(t.sku) + '</td><td>' + esc(t.name) + '</td><td class="c">' + esc(t.qty) + '</td><td></td><td></td></tr>'; }).join('') +
-      '<tr><th colspan="3">合計</th><td class="c">' + tot + '</td><td></td><td></td></tr></tbody></table>' +
-      '<p class="stmt">本人確認已領取上列制服，品項、尺寸及數量均已核對無誤。若「本次實領」與數量不同，請於備註說明，並由經辦人另行登記。</p>' +
-      '<div class="sig"><div>員工簽名</div><div>簽收日期　　　年　　月　　日</div><div>經辦人簽名</div></div></div>';
+    var e = EMP.emp, rows = b.rows.filter(function (t) { return t.check.indexOf('OK') === 0; });
+    var no = batchNo(rows[0].date), tot = 0; rows.forEach(function (t) { tot += Number(t.qty) || 0; });
+    var W = [73, 160, 65, 67, 76, 58, 74, 144];
+    var f = function (k, v, cls) { return '<th>' + esc(k) + '</th><td colspan="2" class="' + (cls || 'v') + '">' + esc(v) + '</td>'; };
+    var f3 = function (k, v) { return '<th>' + esc(k) + '</th><td class="v">' + esc(v) + '</td>'; };
+    var n = Math.max(9, rows.length), items = '';
+    for (var i = 0; i < n; i++) {
+      var t = rows[i];
+      items += '<tr class="it"><td class="no">' + (i + 1) + '</td>' + (t
+        ? '<td class="nm">' + esc(t.name || t.sku) + '</td><td>' + esc(t.type) + '</td><td>' + esc(t.qty) + '</td><td>已領取</td><td>' + esc(t.qty) + '</td><td>0</td><td class="nm"></td>'
+        : '<td></td><td></td><td></td><td></td><td></td><td></td><td></td>') + '</tr>';
+    }
+    return '<div class="pg"><table class="ss"><colgroup>' + W.map(function (w) { return '<col style="width:' + (w / 7.17).toFixed(2) + '%">'; }).join('') + '</colgroup>' +
+      '<tr><td colspan="8" class="t1">SS集團員工制服領用暨簽收單</td></tr><tr class="gap"><td colspan="8"></td></tr>' +
+      '<tr>' + f('發放批次', no, 'bt') + f('員工姓名', e.name) + f3('員工編號', e.id) + '</tr>' +
+      '<tr>' + f('所屬公司', e.company || '') + f('部門單位', e.dept || '') + f3('職務', e.title || e.role) + '</tr>' +
+      '<tr>' + f('發放日期', rows[0].date) + f('作業類型', uniq(rows.map(function (t) { return t.type; })).join('、')) + f3('庫存位置', uniq(rows.map(function (t) { return t.loc; })).join('、')) + '</tr>' +
+      '<tr>' + f('經辦人', uniq(rows.map(function (t) { return t.handler; })).join('、')) + f('明細筆數', rows.length) + f3('簽收單號', no) + '</tr>' +
+      '<tr class="gap"><td colspan="8"></td></tr>' +
+      '<tr class="hd"><th>項次</th><th>制服品項／尺寸</th><th>作業類型</th><th>登記數量</th><th>簽收結果</th><th>本次實領</th><th>待補數量</th><th>異動備註</th></tr>' + items +
+      '<tr><th colspan="2">本次實領合計</th><td colspan="2" class="num">' + tot + '</td><th>待補合計</th><td class="num">0</td><td colspan="2" class="ok">本批已全數領取</td></tr>' +
+      '<tr><td colspan="8" class="stmt">本人確認已領取上列「本次實領」所列制服，品項、尺寸及數量均已核對無誤；列為「待補發」或「退回」之品項，不列入本次實際領取數量。</td></tr>' +
+      '<tr class="gap"><td colspan="8"></td></tr>' +
+      '<tr class="hd"><th colspan="3">③ 經辦人簽名</th><th colspan="3">② 簽收日期</th><th colspan="2">① 員工簽名</th></tr>' +
+      '<tr><td colspan="3" class="sbox"></td><td colspan="3" class="sbox">年　　　月　　　日</td><td colspan="2" class="sbox"></td></tr>' +
+      '<tr class="gap"><td colspan="8"></td></tr>' +
+      '<tr><td colspan="8" class="foot">同日同員工的異動會合併為一個發放批次；缺件到貨後請以「缺件補發」另行登記並重新簽收。</td></tr>' +
+      '</table></div>';
   }
   function printSheets(noPrint) {
     var keys = Array.prototype.map.call(document.querySelectorAll('.ebat:checked'), function (x) { return x.value; });
