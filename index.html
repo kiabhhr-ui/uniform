@@ -950,7 +950,7 @@ tr.off td{color:#9a9a9a}
   /* ---- v0.13：料號狀態（停用／限用）、品項適用職務 ---- */
   var BRAND_LAB = { 'AP／AC': 'PEUGEOT／CITROEN（AP／AC）', 'JP／AR': 'Jeep、ALFA ROMEO 都可（JP／AR）', 'JP': 'Jeep（JP）', 'AR': 'ALFA ROMEO（AR）' };
   function roleLab(r) { return (META && META.roleLabels && META.roleLabels[r]) || r; }
-  function txType(t) { var m = /^舊表｜([^｜]+)/.exec(t.note || ''); return m ? m[1] + '（舊表）' : t.type; }   // 舊表匯入的紀錄顯示原本的作業類型
+  function txType(t) { var m = /舊表｜([^｜；]+)/.exec(t.note || ''); return m ? m[1] + '（舊表）' : t.type; }   // 舊表匯入的紀錄顯示原本的作業類型
   function canItem() { return !!(ME && (ME.approveTypes || []).indexOf('品項管理') >= 0); }
   function roleOf(co, item) { var r = STOCK && STOCK.roles && STOCK.roles[co + '|' + item]; return r && r.length ? '－' + r.join('、') : '（未列入配發標準）'; }
   function grpOf(x) { var it = x.item || '未分類'; return x.cat || (it + roleOf(x.group, it)); }   // 品項表 N 欄「分類」優先，空白才用品項＋規則表的適用職務
