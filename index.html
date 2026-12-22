@@ -3,9 +3,10 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://accounts.google.com/gsi/client; style-src 'self' 'unsafe-inline' https://accounts.google.com/gsi/style; frame-src https://accounts.google.com/gsi/; connect-src https://script.google.com https://script.googleusercontent.com https://accounts.google.com/gsi/; img-src 'self' data: https:; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://accounts.google.com/gsi/client; style-src 'self' 'unsafe-inline' https://accounts.google.com/gsi/style https://fonts.googleapis.com; font-src https://fonts.gstatic.com; frame-src https://accounts.google.com/gsi/; connect-src https://script.google.com https://script.googleusercontent.com https://accounts.google.com/gsi/; img-src 'self' data: https:; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <title>制服管理中控台</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+TC:wght@400;500;700&display=swap" rel="stylesheet">
 
 <style>
 :root{color-scheme:light dark;--bg:light-dark(#f3f6f4,#0c1311);--panel:light-dark(#fff,#141d1a);--ink:light-dark(#13201b,#e8f0eb);--mute:light-dark(#61726b,#93a69e);--line:light-dark(#e2e8e4,#22302b);--soft:light-dark(#eef3f0,#1b2622);--green:#00463c;--green2:light-dark(#0a6b58,#5fc7a8);--lime:#e6f5c8;--red:light-dark(#d23b24,#ff8a76);--redbg:light-dark(#fdebe7,#3a1a14);--amber:light-dark(#a46a00,#f3c35b);--amberbg:light-dark(#fff4d9,#3a2d0c);--ok:light-dark(#1f7a4d,#8fdcab);--okbg:light-dark(#e3f4ea,#163021);--blue:light-dark(#2459c7,#8fb2ff);--bluebg:light-dark(#e6eefc,#16223a)}
@@ -239,6 +240,15 @@ body.embed{background:light-dark(#F4F5F7,#0F1217)}
 body.embed .wrap{max-width:none;padding:0 8px}
 body.embed .hero{padding-top:4px}
 body.embed main{padding-bottom:40px}
+/* 嵌入時套用總務中控台的樣式 */
+body.embed{--bg:light-dark(#F4F5F7,#0F1217);--panel:light-dark(#fff,#181C24);--ink:light-dark(#151821,#E8EAEE);--mute:light-dark(#5A6070,#9AA1AE);--line:light-dark(#E6E8EC,#2A303B);--soft:light-dark(#F7F8FA,#1E232C);--green:light-dark(#0F6E6E,#3FB3AE);--green2:light-dark(#0F6E6E,#3FB3AE);font:15px/1.55 Inter,"Noto Sans TC","Microsoft JhengHei","PingFang TC",system-ui,sans-serif}
+body.embed .head h2{font-size:28px;line-height:1.2}body.embed .head p{font-size:13px}
+body.embed .panel,body.embed .card,body.embed .kpi,body.embed .empty{border:1px solid var(--line);border-radius:12px;box-shadow:none}body.embed .panel{padding:20px}
+body.embed input,body.embed select,body.embed textarea{border-radius:8px;background:var(--panel);border-color:var(--line)}
+body.embed .lines td input,body.embed .lines td select,body.embed .ed td input,body.embed .ed td select{border-radius:8px}
+body.embed .btn{min-height:44px;border-radius:8px;font-size:14px;padding:0 16px;color:light-dark(#fff,#0B1B1B)}body.embed .btn.ghost{background:var(--panel);color:var(--ink);border:1px solid var(--line)}body.embed .btn.red{color:#fff}
+body.embed .seg{border-radius:10px}body.embed .seg label{border-radius:7px}
+body.embed .tx{border-radius:8px}body.embed .msg{border-radius:8px}
 </style>
 </head>
 <body>
