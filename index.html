@@ -466,6 +466,7 @@ body.embed main{padding-top:10px}
     else if (d.type === 'refresh' && ME && IDT) $('refresh').click();
     else if (d.type === 'pw' && ME && IDT) $('pwBtn').click();
     else if (d.type === 'logout') { if (IDT) $('logout').click(); }
+    else if (d.type === 'session' && d.tok && !IDT) onSession(String(d.tok), Date.now() + (Number(d.hours) || 12) * 36e5 - 60000);
     else if (d.type === 'hello') { postMe(); if (ME && IDT) post({ type: 'view', v: VIEW }); }
   });
   var $ = function (id) { return document.getElementById(id); };
