@@ -967,7 +967,7 @@ body.embed .tx{border-radius:8px}body.embed .msg{border-radius:8px}
     $('rBasisL').textContent = ROP === '退回' ? '退回原因' : '配發依據';
     $('rBasis').innerHTML = ROP === '退回' ? opts(['離職退回', '調職繳回'], '請選擇') : opts((META.bases || []).concat(['追加領用']), '請選擇');
     $('rHint').textContent = RHINT[ROP];
-    $('rEmpList').innerHTML = ((ROP === '退回' ? META.allEmps : META.emps) || []).map(function (x) { return '<option value="' + esc(x) + '">'; }).join('');
+    $('rEmpList').innerHTML = ROP === '退回' ? empOptsLeftLast(META.allEmps) : (META.emps || []).map(function (x) { return '<option value="' + esc(x) + '">'; }).join('');
     if (!keepEmp) $('rEmp').value = '';
     $('rmsg').className = 'msg'; $('rAfter').innerHTML = '';
     HELD = null; HELDEMP = ''; if (ROP === '換尺寸' || ROP === '退回') rHeld();
@@ -978,8 +978,15 @@ body.embed .tx{border-radius:8px}body.embed .msg{border-radius:8px}
     var sk = tr.querySelector('[data-r=sku2]') || tr.querySelector('[data-r=sku]'), l = tr.querySelector('[data-r=loc]'), t = stkText(sk.value, l ? l.value : '總倉');
     sp.textContent = t[0]; sp.parentNode.className = 'stk' + (t[1] && ROP !== '入庫' ? ' low' : '');
   }
+  /* 退回的員工清單：在職的在前面，離職的排最後並標「（離）」 */
+  function empOptsLeftLast(all) {
+    all = all || []; var act = META.emps || [];
+    var on = all.filter(function (x) { return act.indexOf(x) >= 0; }), off = all.filter(function (x) { return act.indexOf(x) < 0; });
+    return on.map(function (x) { return '<option value="' + esc(x) + '">'; }).concat(off.map(function (x) { return '<option value="' + esc(x) + '（離）">'; })).join('');
+  }
+  function noLeftMark(v) { return String(v || '').trim().replace(/\s*（離）$/, ''); }
   function rEmpVal() {
-    var list = (ROP === '退回' ? META.allEmps : META.emps) || [], q = $('rEmp').value.trim(); if (!q) return { v: '' };
+    var list = (ROP === '退回' ? META.allEmps : META.emps) || [], q = noLeftMark($('rEmp').value); if (!q) return { v: '' };
     if (list.indexOf(q) >= 0) return { v: q };
     var lq = q.toLowerCase(), hit = list.filter(function (x) { return x.toLowerCase().indexOf(lq) >= 0; });
     return hit.length === 1 ? { v: hit[0] } : { err: hit.length ? '符合「' + q + '」的員工有 ' + hit.length + ' 位，請從清單選一位' : '名單中沒有「' + q + '」' + (ROP === '退回' ? '' : '（已離職的人只能登記退回）') };
@@ -1034,7 +1041,7 @@ body.embed .tx{border-radius:8px}body.embed .msg{border-radius:8px}
     var r = document.querySelector('input[name=fx][value="更正"]'); r.checked = true; r.dispatchEvent(new Event('change', { bubbles: true }));
     $('fxRef').value = id; $('fxLook').click(); $('fxReason').focus();
   }
-  document.addEventListener('input', function (ev) { var t = ev.target; if (t.id === 'fxEmp' && (META.allEmps || []).indexOf(t.value.trim()) >= 0) fxEmpFind(); if (t.id === 'rEmp' && ((ROP === '退回' ? META.allEmps : META.emps) || []).indexOf(t.value.trim()) >= 0) rHeld(); });   // v0.16：從清單選員工時立即帶出持有
+  document.addEventListener('input', function (ev) { var t = ev.target; if (t.id === 'fxEmp' && (META.allEmps || []).indexOf(t.value.trim()) >= 0) fxEmpFind(); if (t.id === 'rEmp' && ((ROP === '退回' ? META.allEmps : META.emps) || []).indexOf(noLeftMark(t.value)) >= 0) rHeld(); });   // v0.16：從清單選員工時立即帶出持有
   document.addEventListener('change', function (ev) {
     var t = ev.target;
     if (t.name === 'rop') rSetup(true);
