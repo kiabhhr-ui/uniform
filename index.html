@@ -273,6 +273,7 @@ tr.off td{color:#9a9a9a}
       <div class="grid">
         <label class="f" id="rEmpF">員工<input id="rEmp" list="rEmpList" autocomplete="off" placeholder="輸入編號或姓名，從清單選"></label>
         <label class="f" id="rBasisF"><span id="rBasisL">配發依據</span><select id="rBasis"></select></label>
+        <label class="f" id="rOrgF" hidden>下單單位<select id="rOrg"></select></label>
         <label class="f">日期<input id="rDate" type="date"></label>
         <label class="f">經辦<input id="rHandler" disabled></label>
       </div>
@@ -420,7 +421,7 @@ tr.off td{color:#9a9a9a}
         <label class="f">職務類別<select id="nR2"></select></label>
         <label class="f">起算日<input id="nD2" type="date"></label>
       </div></fieldset>
-      <div class="grid" id="nBrandRow" hidden><label class="f">SS 銷售顧問品牌組（POLO、訂製西裝只能領這組）<select id="nBrand"><option value="">請選擇</option></select></label></div>
+      <div class="grid" id="nBrandRow" hidden><label class="f">SS 銷售顧問品牌（決定可領哪個品牌的 POLO、西裝、外套、胸牌；選 Jeep 會自動套用 Jeep 的配發標準）<select id="nBrand"><option value="">請選擇</option></select></label></div>
       <div class="row"><button class="btn" id="nSend" type="button">送出申請</button><button class="btn ghost" id="nCancel" type="button">取消</button></div>
       <div id="nmsg" class="msg"></div>
     </div>
@@ -821,7 +822,7 @@ tr.off td{color:#9a9a9a}
     '領用': '發制服給員工。超過配發標準的會自動送給核准人覆核；「追加領用」不受標準限制。',
     '退回': '員工交回制服，直接選去向：還能當新品發的放「總倉」，舊了但能穿的放「二手區」，不能用的放「報廢區」。',
     '換尺寸': '一列＝退回一件、換成另一件。退回的衣服預設放回總倉。',
-    '入庫': '採購或訂製品到貨時登記，入庫後才能發放。'
+    '入庫': '採購或訂製品到貨時登記，入庫後才能發放。各服務廠零件代訂的，「下單單位」選該廠；送到廠裡直接發掉的，入庫後再登記一筆領用。'
   };
   function rNewToken() { var u = (window.crypto && crypto.randomUUID) ? crypto.randomUUID() : (Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 12)); RTOKEN = 'W-' + u; }
   function rOp() { var r = document.querySelector('input[name=rop]:checked'); return r ? r.value : '領用'; }
@@ -842,6 +843,7 @@ tr.off td{color:#9a9a9a}
     $('rBody').innerHTML = ''; rAddRows(ROP === '換尺寸' ? 3 : 5);
     $('rEmpF').hidden = ROP === '入庫';
     $('rBasisF').hidden = ROP === '換尺寸' || ROP === '入庫';
+    $('rOrgF').hidden = ROP !== '入庫'; if (!$('rOrg').options.length) $('rOrg').innerHTML = opts(META.orderUnits || ['總倉']);
     $('rBasisL').textContent = ROP === '退回' ? '退回原因' : '配發依據';
     $('rBasis').innerHTML = ROP === '退回' ? opts(['離職退回', '調職繳回'], '請選擇') : opts((META.bases || []).concat(['追加領用']), '請選擇');
     $('rHint').textContent = RHINT[ROP];
@@ -877,7 +879,7 @@ tr.off td{color:#9a9a9a}
     if (ROP !== '退回') lines.forEach(function (o) { var k = ROP === '換尺寸' ? o.sku2 : o.sku, f = META.skus.filter(function (x) { return x.sku === k; })[0], t = f && f.st === '限用' ? k + '（' + (f.note || '限用') + '）' : ''; if (t && lim.indexOf(t) < 0) lim.push(t); });
     if (lim.length && rSend.ok !== lk) { rSend.ok = lk; show($('rmsg'), 'warn', '⚠ 下列料號是「限用」：\n' + lim.join('\n') + '\n確認要登記，請再按一次「送出」。'); return; }
     rSend.ok = '';
-    var data = { token: RTOKEN, op: ROP, emp: e.v, basis: $('rBasisF').hidden ? '' : $('rBasis').value, date: $('rDate').value, note: $('rNote').value.trim(), lines: lines };
+    var data = { token: RTOKEN, op: ROP, emp: e.v, basis: $('rBasisF').hidden ? '' : $('rBasis').value, date: $('rDate').value, note: $('rNote').value.trim(), org: ROP === '入庫' ? $('rOrg').value : '', lines: lines };
     $('rSend').disabled = true; show($('rmsg'), 'warn', '送出中，請勿關閉畫面…');
     call('record', data, done, done);
     function done(r) {
@@ -917,6 +919,8 @@ tr.off td{color:#9a9a9a}
   });
 
   /* ---- v0.13：料號狀態（停用／限用）、品項適用職務 ---- */
+  var BRAND_LAB = { 'AP／AC': 'PEUGEOT／CITROEN（AP／AC）', 'JP／AR': 'Jeep、ALFA ROMEO 都可（JP／AR）', 'JP': 'Jeep（JP）', 'AR': 'ALFA ROMEO（AR）' };
+  function roleLab(r) { return (META && META.roleLabels && META.roleLabels[r]) || r; }
   function canItem() { return !!(ME && (ME.approveTypes || []).indexOf('品項管理') >= 0); }
   function roleOf(co, item) { var r = STOCK && STOCK.roles && STOCK.roles[co + '|' + item]; return r && r.length ? '－' + r.join('、') : '（未列入配發標準）'; }
   function grpOf(x) { var it = x.item || '未分類'; return x.cat || (it + roleOf(x.group, it)); }   // 品項表 N 欄「分類」優先，空白才用品項＋規則表的適用職務
@@ -976,7 +980,7 @@ tr.off td{color:#9a9a9a}
   function newEmpBox(d) {
     var e = d.emp || {}, gn = { KIA: 'Kia', SS: 'SS' }, row = function (k, v) { return v ? '<tr><th>' + esc(k) + '</th><td>' + esc(v) + '</td></tr>' : ''; };
     return '<table class="ebox">' + row('員工編號', e.id) + row('姓名', e.name) + row('性別', e.sex) + row('所屬公司', e.company) + row('部門單位', e.dept) + row('職稱', e.title) + row('據點', e.site) +
-      (d.periods || []).map(function (p, i) { return row('配發職務 ' + (i + 1), (gn[p.group] || p.group) + '｜' + p.role + '（' + p.from + ' 起）'); }).join('') + row('SS 品牌組', e.brand) + '</table>';
+      (d.periods || []).map(function (p, i) { return row('配發職務 ' + (i + 1), (gn[p.group] || p.group) + '｜' + roleLab(p.role) + '（' + p.from + ' 起）'); }).join('') + row('SS 品牌組', e.brand) + '</table>';
   }
   var PICKS = { nCo: 0, nDept: 1, nTitle: 2, nSite: 3 };   // 下拉選項取自現有員工的資料；選「其他」可自行輸入
   function pickVal(id) { var v = $(id).value; return v === '__other' ? $(id + 'X').value.trim() : v; }
@@ -994,7 +998,7 @@ tr.off td{color:#9a9a9a}
   function roleOpts(g, sel) { var R = (META && META.roles) || {}; $(sel).innerHTML = opts(R[g] || [], '請選擇'); }
   function newEmpSync() {
     var R = (META && META.roles) || {}, gs = Object.keys(R);
-    if (!$('nG1').options.length) { $('nG1').innerHTML = opts(gs, '請選擇'); $('nBrand').innerHTML = opts((META && META.brandGroups) || [], '請選擇'); }
+    if (!$('nG1').options.length) { $('nG1').innerHTML = opts(gs, '請選擇'); $('nBrand').innerHTML = opts(((META && META.brandGroups) || []).map(function (b) { return { v: b, t: BRAND_LAB[b] || b }; }), '請選擇'); }
     var g2 = gs.filter(function (g) { return g !== $('nG1').value; });
     if ($('nG2').dataset.for !== $('nG1').value) { $('nG2').innerHTML = opts(g2); $('nG2').dataset.for = $('nG1').value; roleOpts($('nG2').value, 'nR2'); }
     $('nSet2').hidden = !$('nTwo').checked;
@@ -1067,7 +1071,7 @@ tr.off td{color:#9a9a9a}
     var e = EMP.emp, gname = { KIA: 'Kia', SS: 'SS' };
     var head = '<div class="panel"><div class="ehead"><h3>' + esc(e.name) + '</h3><span>' + esc(e.id) + '</span><span>' + esc(e.sex) + '</span><span>到職 ' + esc(e.start || '—') + '</span>' + (e.end ? '<span class="bad">離職 ' + esc(e.end) + '</span>' : '') + '</div>' +
       '<div class="ehead"><span>' + esc([e.company, e.dept, e.title, e.site].filter(Boolean).join('・')) + '</span></div>' +
-      '<ul class="eper">' + EMP.periods.map(function (p) { return '<li>' + esc(gname[p.group] || p.group) + '｜' + esc(p.role) + '（' + esc(p.from) + ' 起' + (p.to ? '，至 ' + esc(p.to) : '') + '）</li>'; }).join('') + '</ul>' + leaveUI(e) + '</div>';
+      '<ul class="eper">' + EMP.periods.map(function (p) { return '<li>' + esc(gname[p.group] || p.group) + '｜' + esc(roleLab(p.role)) + '（' + esc(p.from) + ' 起' + (p.to ? '，至 ' + esc(p.to) : '') + '）</li>'; }).join('') + '</ul>' + leaveUI(e) + '</div>';
     var ck = EMP.check.filter(function (c) { return c.due || c.got || c.hold || c.short || c.over; });
     var NEG = ['尺寸更換－退回', '離職退回', '調職繳回'];
     var tbl = ck.length ? '<p class="sub">點有「▸」的品項可以展開，看實際領了哪個料號（品牌、尺寸）。</p><div class="scroll"><table class="sl"><thead><tr><th>公司</th><th>品項</th><th class="n">累計應發</th><th class="n">累計已發</th><th class="n">目前持有</th><th class="n">尚缺</th><th class="n">超額</th><th>尺寸</th><th>判斷</th></tr></thead><tbody>' +
