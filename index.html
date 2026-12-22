@@ -230,7 +230,7 @@ tr.off td{color:#9a9a9a}
 /* 嵌入總務中控台時（?embed=1）：選單由外層左側提供 */
 body.embed .hero{background:transparent;color:var(--ink);padding:12px 0 0}
 body.embed .bar h1,body.embed #tabs{display:none!important}
-body.embed .bar{justify-content:flex-end}
+body.embed .bar{display:none!important}
 body.embed .me{background:var(--soft)}body.embed .me small{color:var(--mute)}
 body.embed .ibtn{background:var(--soft);color:var(--ink)}body.embed .ibtn:hover{background:var(--line)}
 body.embed #finding{color:var(--green2);font-size:15px;margin:8px 0 0}
@@ -464,6 +464,8 @@ body.embed main{padding-top:10px}
     var d = e.data || {}; if (d.src !== 'ssga') return;
     if (d.type === 'go' && ME && IDT) go(d.v);
     else if (d.type === 'refresh' && ME && IDT) $('refresh').click();
+    else if (d.type === 'pw' && ME && IDT) $('pwBtn').click();
+    else if (d.type === 'logout') { if (IDT) $('logout').click(); }
     else if (d.type === 'hello') { postMe(); if (ME && IDT) post({ type: 'view', v: VIEW }); }
   });
   var $ = function (id) { return document.getElementById(id); };
