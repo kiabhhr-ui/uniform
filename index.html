@@ -520,7 +520,7 @@ tr.off td{color:#9a9a9a}
       META = r.meta; ME = r.me;
       $('v-signin').className = 'hide'; $('tabs').className = 'tabs'; $('meBox').hidden = false;
       $('meAv').outerHTML = avatar(ME.name).replace('class="av"', 'class="av" id="meAv"');
-      $('meName').textContent = ME.name; $('meMail').textContent = String(ME.email).replace(/@員編$/, '').toUpperCase();
+      $('meName').textContent = ME.name + (ME.role ? '（' + ME.role + '）' : ''); $('meMail').textContent = String(ME.email).replace(/@員編$/, '').toUpperCase();
       buildForm(); bkInit(); fxSetup(); recInit();
       var dl = $('basisList') || document.createElement('datalist'); dl.id = 'basisList'; dl.innerHTML = opts(META.bases); document.body.appendChild(dl);
       ['send', 'bkSend', 'fxSend', 'rSend'].forEach(function (b) { $(b).disabled = !ME.canSubmit; });
