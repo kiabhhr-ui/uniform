@@ -744,14 +744,14 @@ tr.off td{color:#9a9a9a}
   function stockFilters() {
     if (!stockFilters.init) { stockFilters.init = 1; try { var c = localStorage.getItem('stockCo'); var r = c && document.querySelector('input[name=sco][value="' + c + '"]'); if (r) r.checked = true;
       var w = localStorage.getItem('stockView'); var r2 = w && document.querySelector('input[name=sview][value="' + w + '"]'); if (r2) r2.checked = true; } catch (e) {} }
-    var co = stockCo(), loc0 = $('sLoc').value, cat0 = $('sCat').value, locs = [], cats = [];
+    var co = stockCo(), loc0 = $('sLoc').value, cat0 = $('sCat').value, locs = [], cats = [], cord = {};
     STOCK.rows.forEach(function (x) {
       if (x.group !== co) return;
       if (locs.indexOf(x.loc) < 0) locs.push(x.loc);
-      if (x.item && cats.indexOf(x.item) < 0) cats.push(x.item);
+      var g = grpOf(x); if (cats.indexOf(g) < 0) { cats.push(g); cord[g] = ordOf(x); }
     });
     locs.sort(function (a, b) { return ((b === '總倉') - (a === '總倉')) || a.localeCompare(b, 'zh-Hant'); });
-    cats.sort(function (a, b) { return a.localeCompare(b, 'zh-Hant'); });
+    cats.sort(function (a, b) { return (cord[a] - cord[b]) || a.localeCompare(b, 'zh-Hant'); });
     $('sLoc').innerHTML = opts(locs, '全部地點'); $('sLoc').value = locs.indexOf(loc0) >= 0 ? loc0 : '';
     $('sCat').innerHTML = opts(cats.map(function (c) { return { v: c, t: itemLab(co, c) }; }), '全部品項'); $('sCat').value = cats.indexOf(cat0) >= 0 ? cat0 : '';
   }
@@ -760,9 +760,9 @@ tr.off td{color:#9a9a9a}
     if (!STOCK) return;
     var co = stockCo(), q = $('sQ').value.trim().toLowerCase(), loc = $('sLoc').value, cat = $('sCat').value, only = $('sOnly').checked, sk = {};
     STOCK.rows.forEach(function (x) {
-      if (x.group !== co || (loc && x.loc !== loc) || (cat && x.item !== cat)) return;
+      if (x.group !== co || (loc && x.loc !== loc) || (cat && grpOf(x) !== cat)) return;
       if (q && (x.sku + ' ' + x.name).toLowerCase().indexOf(q) < 0) return;
-      var s = sk[x.sku] || (sk[x.sku] = { sku: x.sku, name: x.name, item: x.item || '未分類', ok: 0, other: 0, err: 0, oloc: [], locs: [], st: x.st || '', note: x.note || '' });
+      var s = sk[x.sku] || (sk[x.sku] = { sku: x.sku, name: x.name, item: grpOf(x), ord: ordOf(x), ok: 0, other: 0, err: 0, oloc: [], locs: [], st: x.st || '', note: x.note || '' });
       if (x.qty === null) { s.err++; s.locs.push('<i class="bad">' + esc(x.loc) + ' 公式錯誤</i>'); return; }
       if (x.qty !== 0) s.locs.push(esc(x.loc) + ' ' + esc(x.qty) + (x.issuable ? '' : '（不可發）'));
       if (x.issuable) s.ok += x.qty; else { s.other += x.qty; if (x.qty) s.oloc.push(x.loc + ' ' + x.qty); }
@@ -771,7 +771,7 @@ tr.off td{color:#9a9a9a}
     Object.keys(sk).forEach(function (k) {
       var s = sk[k], p = splitName(s.name), key = p[0].replace(/[\s_]/g, ''), col = sizeCol(p[1]);
       s.lab = p[1] !== col ? p[1] : '';
-      var it = items[s.item] || (items[s.item] = { name: s.item, prods: {}, sizes: [], tot: 0 });
+      var it = items[s.item] || (items[s.item] = { name: s.item, prods: {}, sizes: [], tot: 0, ord: s.ord });
       var pr = it.prods[key] || (it.prods[key] = { name: p[0].replace(/\s+_/g, '_').replace(/\s{2,}/g, ' '), cells: {}, tot: 0, any: false });
       pr.cells[col] = s; if (s.st) { pr.st = s.st; pr.note = s.note; } pr.tot += s.ok; pr.any = pr.any || s.ok !== 0 || s.other !== 0 || s.err > 0;
       if (it.sizes.indexOf(col) < 0) it.sizes.push(col);
@@ -782,7 +782,7 @@ tr.off td{color:#9a9a9a}
     $('sMiss').innerHTML = miss.length ? '<div class="msg warn">⚠ 下列料號＋地點在帳本有已生效的交易，但試算表「庫存」表沒有這一列，所以數量沒有算到它們。請系統管理員在「庫存」表補上：\n' +
       miss.map(function (m) { return '・' + esc(m.sku) + (m.name ? '（' + esc(m.name) + '）' : '') + '｜' + esc(m.loc) + '（' + esc(m.n) + ' 筆交易）'; }).join('\n') + '</div>' : '';
     $('sAsOf').textContent = '資料時間 ' + (STOCK.asOf || '') + '；按「↻ 更新」重新讀取';
-    var cards = Object.keys(items).sort(function (a, b) { return a.localeCompare(b, 'zh-Hant'); }).map(function (k) {
+    var cards = Object.keys(items).sort(function (a, b) { return (items[a].ord - items[b].ord) || a.localeCompare(b, 'zh-Hant'); }).map(function (k) {
       var it = items[k], prods = Object.keys(it.prods).map(function (p) { return it.prods[p]; }).filter(function (p) { return !only || p.any; });
       if (!prods.length) return '';
       prods.sort(function (a, b) { return a.name.localeCompare(b.name, 'zh-Hant'); });
@@ -919,8 +919,10 @@ tr.off td{color:#9a9a9a}
   /* ---- v0.13：料號狀態（停用／限用）、品項適用職務 ---- */
   function canItem() { return !!(ME && (ME.approveTypes || []).indexOf('品項管理') >= 0); }
   function roleOf(co, item) { var r = STOCK && STOCK.roles && STOCK.roles[co + '|' + item]; return r && r.length ? '－' + r.join('、') : '（未列入配發標準）'; }
-  function itemLab(co, item) { return item + roleOf(co, item); }
-  function itemH(co, item) { return esc(item) + '<small>' + esc(roleOf(co, item)) + '</small>'; }
+  function grpOf(x) { var it = x.item || '未分類'; return x.cat || (it + roleOf(x.group, it)); }   // 品項表 N 欄「分類」優先，空白才用品項＋規則表的適用職務
+  function ordOf(x) { return x.ord === '' || x.ord == null || isNaN(Number(x.ord)) ? 50 : Number(x.ord); }   // 品項表 O 欄「排序」，空白排中間（50）
+  function itemLab(co, g) { return g; }
+  function itemH(co, g) { var m = String(g).match(/^(.*?)([－（].*)$/); return m ? esc(m[1]) + '<small>' + esc(m[2]) + '</small>' : esc(g); }
   function stBadge(o) { if (!o || !o.st) return ''; return '<span class="tag ' + (o.st === '停用' ? 'off' : 'lim') + '">' + esc(o.st + (o.note ? '：' + o.note : '')) + '</span>'; }
   function isetBtn(skus) { return canItem() ? ' <button class="linkbtn iset" type="button" data-skus="' + esc(skus.join(',')) + '">設定</button>' : ''; }
   var ISKUS = [];
@@ -1133,14 +1135,14 @@ tr.off td{color:#9a9a9a}
   function stockScope() {   // 依目前的公司、品項、搜尋條件（不看「只看有庫存」，盤點要列出全部料號）
     var co = stockCo(), q = $('sQ').value.trim().toLowerCase(), cat = $('sCat').value, by = {}, locs = [];
     STOCK.rows.forEach(function (x) {
-      if (x.group !== co || (cat && x.item !== cat)) return;
+      if (x.group !== co || (cat && grpOf(x) !== cat)) return;
       if (q && (x.sku + ' ' + x.name).toLowerCase().indexOf(q) < 0) return;
-      var r = by[x.sku] || (by[x.sku] = { sku: x.sku, name: x.name, item: x.item || '未分類', st: x.st || '', q: {} });
+      var r = by[x.sku] || (by[x.sku] = { sku: x.sku, name: x.name, item: grpOf(x), ord: ordOf(x), st: x.st || '', q: {} });
       r.q[x.loc] = x.qty; if (locs.indexOf(x.loc) < 0) locs.push(x.loc);
     });
     locs.sort(function (a, b) { return ((b === '總倉') - (a === '總倉')) || a.localeCompare(b, 'zh-Hant'); });
     var list = Object.keys(by).map(function (k) { var r = by[k], p = splitName(r.name); r.base = p[0].replace(/[\s_]/g, ''); r.sz = sizeKey(sizeCol(p[1])); return r; });
-    list.sort(function (a, b) { return a.item.localeCompare(b.item, 'zh-Hant') || a.base.localeCompare(b.base, 'zh-Hant') || a.sz - b.sz || (a.sku < b.sku ? -1 : 1); });
+    list.sort(function (a, b) { return (a.ord - b.ord) || a.item.localeCompare(b.item, 'zh-Hant') || a.base.localeCompare(b.base, 'zh-Hant') || a.sz - b.sz || (a.sku < b.sku ? -1 : 1); });
     return { co: co === 'KIA' ? 'Kia' : 'SS', list: list, locs: locs };
   }
   function stamp() { var d = new Date(), p = function (n) { return (n < 10 ? '0' : '') + n; }; return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()) + ' ' + p(d.getHours()) + ':' + p(d.getMinutes()); }
