@@ -896,6 +896,7 @@ tr.off td{color:#9a9a9a}
     ROP = rOp(); rNewToken();
     $('rHead').innerHTML = '<tr>' + RCOLS[ROP].map(function (c) { return '<th>' + esc(c[1]) + '</th>'; }).join('') + '</tr>';
     $('rBody').innerHTML = ''; if (ROP !== '換尺寸') rAddRows(5);
+    if ($('rMore')) $('rMore').hidden = ROP === '換尺寸';
     $('rEmpF').hidden = ROP === '入庫';
     $('rBasisF').hidden = ROP === '換尺寸' || ROP === '入庫';
     $('rOrgF').hidden = ROP !== '入庫'; if (!$('rOrg').options.length) $('rOrg').innerHTML = opts(META.orderUnits || ['總倉']);
