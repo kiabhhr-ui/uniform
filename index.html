@@ -645,6 +645,7 @@ tr.off td{color:#9a9a9a}
   function fxMode() { return document.querySelector('input[name=fx]:checked').value; }
   function fxSetup() {
     var m = fxMode(), tb = $('fxRows'); tb.innerHTML = '';
+    if (!$('fxEmpList').options.length) $('fxEmpList').innerHTML = (META.allEmps || []).map(function (x) { return '<option value="' + esc(x) + '">'; }).join('');   // v0.16.1：員工下拉清單
     $('fxReasonLabel').textContent = m === '覆核' ? '覆核原因（例如主管同意超發的理由）' : '原因';
     $('fxEdWrap').className = (m === '更正' || m === '前期更正') ? '' : 'hide';
     $('fxAdd').className = m === '前期更正' ? 'btn ghost' : 'hide';
@@ -990,7 +991,7 @@ tr.off td{color:#9a9a9a}
     var r = document.querySelector('input[name=fx][value="更正"]'); r.checked = true; r.dispatchEvent(new Event('change', { bubbles: true }));
     $('fxRef').value = id; $('fxLook').click(); $('fxReason').focus();
   }
-  document.addEventListener('input', function (ev) { var t = ev.target; if (t.id === 'rEmp' && ((ROP === '退回' ? META.allEmps : META.emps) || []).indexOf(t.value.trim()) >= 0) rHeld(); });   // v0.16：從清單選員工時立即帶出持有
+  document.addEventListener('input', function (ev) { var t = ev.target; if (t.id === 'fxEmp' && (META.allEmps || []).indexOf(t.value.trim()) >= 0) fxEmpFind(); if (t.id === 'rEmp' && ((ROP === '退回' ? META.allEmps : META.emps) || []).indexOf(t.value.trim()) >= 0) rHeld(); });   // v0.16：從清單選員工時立即帶出持有
   document.addEventListener('change', function (ev) {
     var t = ev.target;
     if (t.name === 'rop') rSetup(true);
