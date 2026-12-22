@@ -563,7 +563,7 @@ body.embed .tx{border-radius:8px}body.embed .msg{border-radius:8px}
       $('meAv').outerHTML = avatar(ME.name).replace('class="av"', 'class="av" id="meAv"');
       $('meName').textContent = ME.name + (ME.role ? '（' + ME.role + '）' : ''); $('meMail').textContent = String(ME.email).replace(/@員編$/, '').toUpperCase();
       buildForm(); bkInit(); fxSetup(); recInit();
-      var dl = $('basisList') || document.createElement('datalist'); dl.id = 'basisList'; dl.innerHTML = opts(META.bases); document.body.appendChild(dl);
+      var dl = $('basisList') || document.createElement('datalist'); dl.id = 'basisList'; dl.innerHTML = opts(topts(META.bases)); document.body.appendChild(dl);
       ['send', 'bkSend', 'fxSend', 'rSend'].forEach(function (b) { $(b).disabled = !ME.canSubmit; });
       if (!ME.canSubmit) show($('imsg'), 'warn', '您的帳號沒有送出權限，只能核准與查詢。');
       postMe();
@@ -598,11 +598,14 @@ body.embed .tx{border-radius:8px}body.embed .msg{border-radius:8px}
 
   /* ---- 發放登記 ---- */
   function newToken() { var u = (window.crypto && crypto.randomUUID) ? crypto.randomUUID() : (Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 12)); TOKEN = 'W-' + u; }
+  var TLBL = { '新人配發': '首次配發', '損壞換發': '損壞／遺失換發', '遺失補發': '損壞／遺失換發' }, THIDE = ['遺失補發'];   // 只改畫面顯示名稱，帳本仍存原名稱
+  function tl(t) { return TLBL[t] || t; }
+  function topts(list) { return (list || []).filter(function (t) { return THIDE.indexOf(t) < 0; }).map(function (t) { return typeof t === 'string' ? { v: t, t: tl(t) } : t; }); }
   function opts(list, blank) { return (blank ? '<option value="">' + esc(blank) + '</option>' : '') + list.map(function (x) { var v = typeof x === 'string' ? x : x.v, t = typeof x === 'string' ? x : x.t; return '<option value="' + esc(v) + '">' + esc(t) + '</option>'; }).join(''); }
   function skuOpts(blank, all) { return opts(META.skus.filter(function (s) { return all || s.st !== '停用'; }).map(function (s) { return { v: s.sku, t: s.sku + '　' + s.name + (s.st ? '〔' + s.st + (s.note ? '：' + s.note : '') + '〕' : '') }; }), blank); }
   function buildForm() {
     $('emp').innerHTML = opts(META.emps, '（請選員工）');
-    $('basis').innerHTML = opts(META.bases, '（請選配發依據）');
+    $('basis').innerHTML = opts(topts(META.bases), '（請選配發依據）');
     $('date').value = META.today; $('handler').value = ME.name;
     var sku = skuOpts('（料號）'), loc = opts(META.locs), h = '';
     for (var i = 0; i < LINES; i++) h += '<tr><td><select class="sku" aria-label="第 ' + (i + 1) + ' 列料號">' + sku + '</select></td><td><input class="qty" type="number" min="0" step="1" aria-label="第 ' + (i + 1) + ' 列數量"></td><td><select class="loc" aria-label="第 ' + (i + 1) + ' 列地點">' + loc + '</select></td><td class="stk" data-stk></td></tr>';
@@ -648,21 +651,21 @@ body.embed .tx{border-radius:8px}body.embed .msg{border-radius:8px}
     for (var i = 0; i < n; i++) {
       var tr = document.createElement('tr');
       tr.innerHTML = COLS.map(function (k) { return '<td>' + cell(k, keep) + '</td>'; }).join('');
-      tr.querySelector('[data-k=type]').innerHTML = opts(types, keep ? '（沿用）' : '（類型）');
+      tr.querySelector('[data-k=type]').innerHTML = opts(topts(types), keep ? '（沿用）' : '（類型）');
       tb.appendChild(tr);
     }
   }
   function setVal(el, v) {
     v = v == null ? '' : String(v).trim();
     if (el.tagName === 'SELECT' && v !== '' && !Array.prototype.some.call(el.options, function (o) { return o.value === v; })) {
-      var hit = Array.prototype.find.call(el.options, function (o) { return o.value && (o.value.split(' ')[0] === v.split(' ')[0]); });   // 員工可只貼編號
+      var hit = Array.prototype.find.call(el.options, function (o) { return o.value && (o.textContent === v || o.value.split(' ')[0] === v.split(' ')[0]); });   // 員工可只貼編號
       if (hit) v = hit.value; else { var o = document.createElement('option'); o.value = o.textContent = v; el.appendChild(o); }
     }
     el.value = v;
   }
   function readRows(tb) {
     return Array.prototype.map.call(tb.querySelectorAll('tr'), function (tr) {
-      var o = {}; COLS.forEach(function (k) { o[k] = tr.querySelector('[data-k=' + k + ']').value; }); return o;
+      var o = {}; COLS.forEach(function (k) { o[k] = tr.querySelector('[data-k=' + k + ']').value; }); if (o.basis && o.basis.trim() === '首次配發') o.basis = '新人配發'; return o;
     }).filter(function (o) { return COLS.some(function (k) { return k !== 'loc' && String(o[k]).trim() !== ''; }); });   // 地點有預設值，不算填寫
   }
   function normDate(v) { var m = String(v).trim().match(/^(\d{4})[\/\-.](\d{1,2})[\/\-.](\d{1,2})$/); return m ? m[1] + '-' + ('0' + m[2]).slice(-2) + '-' + ('0' + m[3]).slice(-2) : String(v).trim(); }
@@ -697,15 +700,15 @@ body.embed .tx{border-radius:8px}body.embed .msg{border-radius:8px}
     $('fxHint').textContent = { '作廢': '作廢會新增一筆「沖銷」把原交易抵銷，原交易不會被刪除。', '更正': '更正＝沖銷原交易＋重登正確內容。下面只要填「要改的欄位」，空白欄位沿用原交易。', '前期更正': '已封存年度的交易不能直接沖銷，請用「結轉」類型填正負調整（例如少算 1 件填 1，多算 1 件填 -1）。原交易編號填該年度的結轉編號（CF 開頭）。', '覆核': '原交易的檢查欄必須是「待覆核」。核准後新增一筆「覆核生效」，原交易才會計入。' }[m];
   }
   function txBox(x, title) {
-    return '<div class="tx"><b>' + esc(title) + '　' + esc(x.id || '') + '</b><br>' + esc(x.date) + '　' + esc(x.type) + '　' + esc(x.emp || '') + '　' + esc(x.sku) + ' ×' + esc(x.qty) + '　' + esc(x.loc || '') + (x.toLoc ? '→' + esc(x.toLoc) : '') +
-      (x.basis ? '　依據：' + esc(x.basis) : '') + (x.check ? '<br>檢查：' + esc(x.check) : '') + (x.note ? '<br><span class="sub">' + esc(x.note) + '</span>' : '') + '</div>';
+    return '<div class="tx"><b>' + esc(title) + '　' + esc(x.id || '') + '</b><br>' + esc(x.date) + '　' + esc(tl(x.type)) + '　' + esc(x.emp || '') + '　' + esc(x.sku) + ' ×' + esc(x.qty) + '　' + esc(x.loc || '') + (x.toLoc ? '→' + esc(x.toLoc) : '') +
+      (x.basis ? '　依據：' + esc(tl(x.basis)) : '') + (x.check ? '<br>檢查：' + esc(x.check) : '') + (x.note ? '<br><span class="sub">' + esc(x.note) + '</span>' : '') + '</div>';
   }
   function sid(id) { var m = /^([A-Z]{2})\d{8}-0*(\d+)$/.exec(String(id || '')); return m ? m[1] + '-' + m[2] : String(id || ''); }   // v0.16：交易編號短顯示（類型＋流水號）
   function sidH(id) { return '<span class="code" title="' + esc(id) + '">' + esc(sid(id)) + '</span>'; }
   function linesTbl(lines) {   // v0.16：我的紀錄可展開明細
     if (!lines || !lines.length) return '';
     return '<details style="margin-top:6px"><summary>展開明細（' + lines.length + ' 筆）</summary><div class="scroll"><table class="sl"><thead><tr><th>編號</th><th>日期</th><th>員工</th><th>類型</th><th>料號</th><th>品名</th><th class="n">數量</th><th>檢查</th><th></th></tr></thead><tbody>' +
-      lines.map(function (l) { var ok = String(l.check).indexOf('OK') === 0; return '<tr><td>' + sidH(l.id) + '</td><td>' + esc(l.date || '') + '</td><td>' + esc(l.emp) + '</td><td>' + esc(l.type) + '</td><td class="code">' + esc(l.sku) + '</td><td>' + esc(l.name) + '</td><td class="n">' + esc(l.qty) + '</td><td class="' + (ok ? 'locs' : 'bad') + '">' + esc(l.check) + '</td><td>' + (ok ? '<button class="linkbtn fixit" type="button" data-id="' + esc(l.id) + '">更正</button>' : '') + '</td></tr>'; }).join('') + '</tbody></table></div></details>';
+      lines.map(function (l) { var ok = String(l.check).indexOf('OK') === 0; return '<tr><td>' + sidH(l.id) + '</td><td>' + esc(l.date || '') + '</td><td>' + esc(l.emp) + '</td><td>' + esc(tl(l.type)) + '</td><td class="code">' + esc(l.sku) + '</td><td>' + esc(l.name) + '</td><td class="n">' + esc(l.qty) + '</td><td class="' + (ok ? 'locs' : 'bad') + '">' + esc(l.check) + '</td><td>' + (ok ? '<button class="linkbtn fixit" type="button" data-id="' + esc(l.id) + '">更正</button>' : '') + '</td></tr>'; }).join('') + '</tbody></table></div></details>';
   }
   function fxEmpFind() {
     var q = noLeftMark($('fxEmp').value), list = META.allEmps || [], hit = list.indexOf(q) >= 0 ? [q] : list.filter(function (x) { return x.toLowerCase().indexOf(q.toLowerCase()) >= 0; });
@@ -735,7 +738,7 @@ body.embed .tx{border-radius:8px}body.embed .msg{border-radius:8px}
   var TYPE_BADGE = { '新增員工': 'b-blue', '匯入': 'b-blue', '補登': 'b-blue', '作廢': 'b-amber', '更正': 'b-amber', '前期更正': 'b-amber', '覆核': 'b-plain' };
   function linesTable(L) {
     return '<div class="scroll"><table class="mini" style="min-width:720px"><thead><tr><th>日期</th><th>類型</th><th>員工</th><th>料號</th><th>數量</th><th>地點</th><th>依據／單號</th><th>備註</th></tr></thead><tbody>' +
-      L.map(function (x) { return '<tr><td>' + esc(x.date) + '</td><td>' + esc(x.type) + '</td><td>' + esc(x.emp) + '</td><td>' + esc(x.sku) + '</td><td>' + esc(x.qty) + '</td><td>' + esc(x.loc) + (x.toLoc ? '→' + esc(x.toLoc) : '') + '</td><td>' + esc([x.basis, x.ref].filter(String).join('／')) + '</td><td>' + esc(x.note) + '</td></tr>'; }).join('') + '</tbody></table></div>';
+      L.map(function (x) { return '<tr><td>' + esc(x.date) + '</td><td>' + esc(tl(x.type)) + '</td><td>' + esc(x.emp) + '</td><td>' + esc(x.sku) + '</td><td>' + esc(x.qty) + '</td><td>' + esc(x.loc) + (x.toLoc ? '→' + esc(x.toLoc) : '') + '</td><td>' + esc([x.basis, x.ref].filter(String).join('／')) + '</td><td>' + esc(x.note) + '</td></tr>'; }).join('') + '</tbody></table></div>';
   }
   function loadPending() {
     $('plist').innerHTML = '<div class="empty">讀取中…</div>';
@@ -965,7 +968,7 @@ body.embed .tx{border-radius:8px}body.embed .msg{border-radius:8px}
     $('rBasisF').hidden = ROP === '換尺寸' || ROP === '入庫';
     $('rOrgF').hidden = ROP !== '入庫'; if (!$('rOrg').options.length) $('rOrg').innerHTML = opts(META.orderUnits || ['總倉']);
     $('rBasisL').textContent = ROP === '退回' ? '退回原因' : '配發依據';
-    $('rBasis').innerHTML = ROP === '退回' ? opts(['離職退回', '調職繳回'], '請選擇') : opts((META.bases || []).concat(['追加領用']), '請選擇');
+    $('rBasis').innerHTML = ROP === '退回' ? opts(['離職退回', '調職繳回'], '請選擇') : opts(topts((META.bases || []).concat(['追加領用'])), '請選擇');
     $('rHint').textContent = RHINT[ROP];
     $('rEmpList').innerHTML = ROP === '退回' ? empOptsLeftLast(META.allEmps) : (META.emps || []).map(function (x) { return '<option value="' + esc(x) + '">'; }).join('');
     if (!keepEmp) $('rEmp').value = '';
@@ -1057,7 +1060,7 @@ body.embed .tx{border-radius:8px}body.embed .msg{border-radius:8px}
   /* ---- v0.13：料號狀態（停用／限用）、品項適用職務 ---- */
   var BRAND_LAB = { 'AP／AC': 'PEUGEOT／CITROEN（AP／AC）', 'JP／AR': 'Jeep、ALFA ROMEO 都可（JP／AR）', 'JP': 'Jeep（JP）', 'AR': 'ALFA ROMEO（AR）' };
   function roleLab(r) { return (META && META.roleLabels && META.roleLabels[r]) || r; }
-  function txType(t) { var m = /舊表｜([^｜；]+)/.exec(t.note || ''); return m ? m[1] + '（舊表）' : t.type; }   // 舊表匯入的紀錄顯示原本的作業類型
+  function txType(t) { var m = /舊表｜([^｜；]+)/.exec(t.note || ''); return m ? m[1] + '（舊表）' : tl(t.type); }   // 舊表匯入的紀錄顯示原本的作業類型
   function canItem() { return !!(ME && (ME.approveTypes || []).indexOf('品項管理') >= 0); }
   function roleOf(co, item) { var r = STOCK && STOCK.roles && STOCK.roles[co + '|' + item]; return r && r.length ? '－' + r.join('、') : '（未列入配發標準）'; }
   function grpOf(x) { var it = x.item || '未分類'; return x.cat || (it + roleOf(x.group, it)); }   // 品項表 N 欄「分類」優先，空白才用品項＋規則表的適用職務
@@ -1253,7 +1256,7 @@ body.embed .tx{border-radius:8px}body.embed .msg{border-radius:8px}
       '<tr><td colspan="8" class="t1">SS集團員工制服領用暨簽收單</td></tr><tr class="gap"><td colspan="8"></td></tr>' +
       '<tr>' + f('發放批次', no, 'bt') + f('員工姓名', e.name) + f3('員工編號', e.id) + '</tr>' +
       '<tr>' + f('所屬公司', e.company || '') + f('部門單位', e.dept || '') + f3('職務', e.title || e.role) + '</tr>' +
-      '<tr>' + f('發放日期', rows[0].date) + f('作業類型', uniq(rows.map(function (t) { return t.type; })).join('、')) + f3('庫存位置', uniq(rows.map(function (t) { return t.loc === '待驗收區' ? '' : t.loc; })).join('、') || '—') + '</tr>' +
+      '<tr>' + f('發放日期', rows[0].date) + f('作業類型', uniq(rows.map(function (t) { return tl(t.type); })).join('、')) + f3('庫存位置', uniq(rows.map(function (t) { return t.loc === '待驗收區' ? '' : t.loc; })).join('、') || '—') + '</tr>' +
       '<tr>' + f('經辦人', uniq(rows.map(function (t) { return t.handler; })).join('、')) + f('明細筆數', rows.length) + f3('簽收單號', no) + '</tr>' +
       '<tr class="gap"><td colspan="8"></td></tr>' +
       '<tr class="hd"><th>項次</th><th>制服品項／尺寸</th><th>作業類型</th><th>登記數量</th><th>簽收結果</th><th>本次實領</th><th>待補數量</th><th>異動備註</th></tr>' + items +
