@@ -950,6 +950,7 @@ tr.off td{color:#9a9a9a}
   /* ---- v0.13：料號狀態（停用／限用）、品項適用職務 ---- */
   var BRAND_LAB = { 'AP／AC': 'PEUGEOT／CITROEN（AP／AC）', 'JP／AR': 'Jeep、ALFA ROMEO 都可（JP／AR）', 'JP': 'Jeep（JP）', 'AR': 'ALFA ROMEO（AR）' };
   function roleLab(r) { return (META && META.roleLabels && META.roleLabels[r]) || r; }
+  function txType(t) { var m = /^舊表｜([^｜]+)/.exec(t.note || ''); return m ? m[1] + '（舊表）' : t.type; }   // 舊表匯入的紀錄顯示原本的作業類型
   function canItem() { return !!(ME && (ME.approveTypes || []).indexOf('品項管理') >= 0); }
   function roleOf(co, item) { var r = STOCK && STOCK.roles && STOCK.roles[co + '|' + item]; return r && r.length ? '－' + r.join('、') : '（未列入配發標準）'; }
   function grpOf(x) { var it = x.item || '未分類'; return x.cat || (it + roleOf(x.group, it)); }   // 品項表 N 欄「分類」優先，空白才用品項＋規則表的適用職務
@@ -1102,12 +1103,12 @@ tr.off td{color:#9a9a9a}
       '<div class="ehead"><span>' + esc([e.company, e.dept, e.title, e.site].filter(Boolean).join('・')) + '</span></div>' +
       '<ul class="eper">' + EMP.periods.map(function (p) { return '<li>' + esc(gname[p.group] || p.group) + '｜' + esc(roleLab(p.role)) + '（' + esc(p.from) + ' 起' + (p.to ? '，至 ' + esc(p.to) : '') + '）</li>'; }).join('') + '</ul>' + leaveUI(e) + '</div>';
     var ck = EMP.check.filter(function (c) { return c.due || c.got || c.hold || c.short || c.over; });
-    var NEG = ['尺寸更換－退回', '離職退回', '調職繳回'];
+    var NEG = ['尺寸更換－退回', '離職退回', '調職繳回', '歷史退回'];
     var tbl = ck.length ? '<p class="sub">點有「▸」的品項可以展開，看實際領了哪個料號（品牌、尺寸）。</p><div class="scroll"><table class="sl"><thead><tr><th>公司</th><th>品項</th><th class="n">累計應發</th><th class="n">累計已發</th><th class="n">目前持有</th><th class="n">尚缺</th><th class="n">超額</th><th>尺寸</th><th>判斷</th></tr></thead><tbody>' +
       ck.map(function (c) {
         var tl = EMP.tx.filter(function (t) { return t.group === c.group && t.item === c.item && t.check.indexOf('OK') === 0; });
         var det = tl.length ? '<tr class="edet" hidden><td colspan="9"><table class="sl"><thead><tr><th>日期</th><th>作業類型</th><th>料號</th><th>品名</th><th class="n">數量</th></tr></thead><tbody>' +
-          tl.map(function (t) { var q = (NEG.indexOf(t.type) >= 0 ? -1 : 1) * (Number(t.qty) || 0); return '<tr><td>' + esc(t.date) + '</td><td>' + esc(t.type) + '</td><td class="code">' + esc(t.sku) + '</td><td>' + esc(t.name) + '</td><td class="n q">' + (q > 0 ? '+' : '') + q + '</td></tr>'; }).join('') +
+          tl.map(function (t) { var q = (NEG.indexOf(t.type) >= 0 ? -1 : 1) * (Number(t.qty) || 0); return '<tr><td>' + esc(t.date) + '</td><td>' + esc(txType(t)) + '</td><td class="code">' + esc(t.sku) + '</td><td>' + esc(t.name) + '</td><td class="n q">' + (q > 0 ? '+' : '') + q + '</td></tr>'; }).join('') +
           '</tbody></table></td></tr>' : '';
         return '<tr class="erow' + (tl.length ? ' has' : '') + '"><td>' + esc(gname[c.group] || c.group) + '</td><td>' + (tl.length ? '<span class="car">▸</span> ' : '') + esc(c.item) + (tl.length ? ' <small class="locs">' + tl.length + ' 筆</small>' : '') + '</td><td class="n">' + c.due + '</td><td class="n">' + c.got + '</td><td class="n">' + c.hold + '</td><td class="n' + (c.short > 0 ? ' short' : '') + '">' + c.short + '</td><td class="n">' + (c.over || '') + '</td><td>' + esc(c.size) + '</td><td class="locs">' + esc(c.verdict) + '</td></tr>' + det;
       }).join('') +
@@ -1127,7 +1128,7 @@ tr.off td{color:#9a9a9a}
       '<p class="sub">同日同員工的異動合併為一個發放批次（與舊試算表相同）。勾選要列印的批次後按「列印」；檢查未通過的交易不會印在簽收單上。</p>' + list + '</div>';
   }
   function signSheet(b) {
-    var RET = ['離職退回', '調職繳回', '尺寸更換－退回'];
+    var RET = ['離職退回', '調職繳回', '尺寸更換－退回', '歷史退回'];
     var e = EMP.emp, rows = b.rows.filter(function (t) { return t.check.indexOf('OK') === 0 && t.type !== '驗收處置'; });
     if (!rows.length) return '';
     var no = batchNo(rows[0].date), tot = 0; rows.forEach(function (t) { if (RET.indexOf(t.type) < 0) tot += Number(t.qty) || 0; });
@@ -1138,7 +1139,7 @@ tr.off td{color:#9a9a9a}
     for (var i = 0; i < n; i++) {
       var t = rows[i];
       items += '<tr class="it"><td class="no">' + (i + 1) + '</td>' + (t
-        ? '<td class="nm">' + esc(t.name || t.sku) + '</td><td>' + esc(t.type) + '</td><td>' + esc(t.qty) + '</td><td>' + (RET.indexOf(t.type) >= 0 ? '已繳回</td><td>—</td><td>—' : '已領取</td><td>' + esc(t.qty) + '</td><td>0') + '</td><td class="nm"></td>'
+        ? '<td class="nm">' + esc(t.name || t.sku) + '</td><td>' + esc(txType(t)) + '</td><td>' + esc(t.qty) + '</td><td>' + (RET.indexOf(t.type) >= 0 ? '已繳回</td><td>—</td><td>—' : '已領取</td><td>' + esc(t.qty) + '</td><td>0') + '</td><td class="nm"></td>'
         : '<td></td><td></td><td></td><td></td><td></td><td></td><td></td>') + '</tr>';
     }
     return '<div class="pg"><table class="ss"><colgroup>' + W.map(function (w) { return '<col style="width:' + (w / 7.17).toFixed(2) + '%">'; }).join('') + '</colgroup>' +
