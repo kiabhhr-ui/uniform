@@ -715,7 +715,7 @@ tr.off td{color:#9a9a9a}
           '<span class="badge ' + stBadge(x.status) + '">' + esc(x.status) + '</span><div class="body sub">' + esc(x.reason) + (x.txIds ? '<br>寫入：' + esc(x.txIds) : '') + (x.msg ? '<br>' + esc(x.msg) : '') + '</div></article>';
       }).concat(r.mine.log.map(function (x) {
         return '<article class="card">' + avatar('發') + '<div><span class="nm">' + esc(x.ids || '（未寫入）') + '</span><span class="kind">發放</span><div class="sub">' + esc(x.time) + '　' + esc(x.n) + ' 筆</div></div>' +
-          '<span class="badge ' + stBadge(x.status) + '">' + esc(x.status) + '</span><div class="body sub">' + esc(x.note) + '</div></article>';
+          '<span class="badge ' + stBadge(x.status) + '">' + esc(x.status) + '</span><div class="body sub">' + esc(x.note) + ((x.lines || []).length ? '<table class="sl"><tbody>' + x.lines.map(function (l) { return '<tr><td class="code">' + esc(l.id) + '</td><td>' + esc(l.emp) + '</td><td>' + esc(l.type) + '</td><td class="code">' + esc(l.sku) + '</td><td>' + esc(l.name) + '</td><td class="n">' + esc(l.qty) + '</td><td>' + esc(l.check) + '</td><td><button class="linkbtn fixit" type="button" data-id="' + esc(l.id) + '">更正</button></td></tr>'; }).join('') + '</tbody></table>' : '') + '</div></article>';
       }));
       $('mlist').innerHTML = items.join('') || '<div class="empty"><b>還沒有紀錄</b>送出發放或申請後會出現在這裡。</div>';
     }, function (r) { $('mlist').innerHTML = '<div class="empty"><b>讀取失敗</b>' + esc(r.msg) + '</div>'; });
@@ -844,24 +844,50 @@ tr.off td{color:#9a9a9a}
   var RCOLS = {
     '領用': [['sku', '料號'], ['qty', '數量'], ['loc', '庫存地點'], ['stk', '現有庫存']],
     '退回': [['sku', '料號'], ['qty', '數量'], ['to', '去向']],
-    '換尺寸': [['sku', '退回的料號'], ['sku2', '換成的料號'], ['qty', '數量'], ['to', '退回放到'], ['loc', '領用地點'], ['stk', '現有庫存']],
+    '換尺寸': [['pick', '換'], ['sku', '目前持有（要退回的）'], ['sku2', '換成的料號'], ['qty', '數量'], ['to', '退回放到'], ['loc', '領用地點'], ['stk', '現有庫存']],
     '入庫': [['sku', '料號'], ['qty', '數量'], ['loc', '入庫地點'], ['stk', '現有庫存']]
   };
   var RHINT = {
     '領用': '發制服給員工。超過配發標準的會自動送給核准人覆核；「追加領用」不受標準限制。',
     '退回': '員工交回制服，直接選去向：還能當新品發的放「總倉」，舊了但能穿的放「二手區」，不能用的放「報廢區」。',
-    '換尺寸': '一列＝退回一件、換成另一件。退回的衣服預設放回總倉。',
+    '換尺寸': '先選員工，下面會列出他目前持有的制服。勾選要換的那一項，選新的尺寸（只會列出同一款的其他尺寸），填數量後送出。退回的衣服預設放回總倉。',
     '入庫': '採購或訂製品到貨時登記，入庫後才能發放。各服務廠零件代訂的，「下單單位」選該廠；送到廠裡直接發掉的，入庫後再登記一筆領用。'
   };
   function rNewToken() { var u = (window.crypto && crypto.randomUUID) ? crypto.randomUUID() : (Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 12)); RTOKEN = 'W-' + u; }
   function rOp() { var r = document.querySelector('input[name=rop]:checked'); return r ? r.value : '領用'; }
   function rCell(k) {
+    if (k === 'pick') return '';
+    if (k === 'sku' && ROP === '退回' && HELD) return '<select data-r="sku" aria-label="料號">' + heldOpts() + '</select>';
     if (k === 'sku' || k === 'sku2') return '<select data-r="' + k + '" aria-label="料號">' + skuOpts('（選擇料號）', ROP === '退回' || (ROP === '換尺寸' && k === 'sku')) + '</select>';
     if (k === 'qty') return '<input data-r="qty" type="number" min="1" step="1" inputmode="numeric" aria-label="數量">';
     if (k === 'loc') return '<select data-r="loc" aria-label="地點">' + opts(ROP === '入庫' ? ['總倉', '二手區'] : (META.locs || ['總倉'])) + '</select>';
     if (k === 'to') return '<select data-r="to" aria-label="去向">' + opts(ROP === '換尺寸' ? ['總倉', '二手區'] : ['總倉', '二手區', '報廢區']) + '</select>';
     return '<span data-r="stk"></span>';
   }
+  var HELD = null, HELDEMP = '';   // v0.15：員工目前持有的料號（換尺寸、退回用）
+  function rHeld() {
+    if (ROP !== '換尺寸' && ROP !== '退回') return;
+    var e = rEmpVal(); if (!e.v) { HELD = null; HELDEMP = ''; if (ROP === '換尺寸') rHeldRows(); return; }
+    if (e.v === HELDEMP && HELD) { rHeldRows(); return; }
+    HELDEMP = e.v; HELD = null; if (ROP === '換尺寸') $('rBody').innerHTML = '<tr><td colspan="7" class="sub">讀取 ' + esc(e.v) + ' 目前持有的制服…</td></tr>';
+    call('held', { emp: e.v }, function (r) { if (HELDEMP !== e.v) return; HELD = r.ok ? r.held : []; rHeldRows(); }, function (r) { HELD = []; show($('rmsg'), 'bad', r.msg || '讀取持有資料失敗'); rHeldRows(); });
+  }
+  function rHeldRows() {
+    var tb = $('rBody');
+    if (ROP === '換尺寸') {
+      if (!HELDEMP) { tb.innerHTML = '<tr><td colspan="7" class="sub">請先選員工，這裡會列出他目前持有的制服。</td></tr>'; return; }
+      if (!HELD) return;
+      if (!HELD.length) { tb.innerHTML = '<tr><td colspan="7" class="sub">' + esc(HELDEMP) + ' 目前沒有持有任何制服，無法換尺寸。</td></tr>'; return; }
+      tb.innerHTML = HELD.map(function (h) {
+        return '<tr><td><input type="checkbox" data-r="pick" aria-label="換這一項"></td><td><input type="hidden" data-r="sku" value="' + esc(h.sku) + '"><span class="code">' + esc(h.sku) + '</span> ' + esc(h.name) + ' <span class="sub">（持有 ' + h.qty + '）</span></td>' +
+          '<td><select data-r="sku2" aria-label="換成的料號">' + (h.alts.length ? '<option value="">（選擇新尺寸）</option>' + h.alts.map(function (a) { return '<option value="' + esc(a.sku) + '">' + esc(a.sku + '　' + a.name) + '</option>'; }).join('') : '<option value="">（這款沒有其他尺寸）</option>') + '</select></td>' +
+          '<td><input data-r="qty" type="number" min="1" max="' + h.qty + '" step="1" value="1" aria-label="數量"></td><td>' + rCell('to') + '</td><td>' + rCell('loc') + '</td><td class="stk"><span data-r="stk"></span></td></tr>';
+      }).join('');
+      return;
+    }
+    if (ROP === '退回' && HELD) Array.prototype.forEach.call(tb.querySelectorAll('[data-r=sku]'), function (sel) { var v = sel.value; sel.innerHTML = heldOpts(); if (v) sel.value = v; });
+  }
+  function heldOpts() { return '<option value="">' + (HELD.length ? '（選擇員工持有的料號）' : '（這位員工目前沒有持有）') + '</option>' + HELD.map(function (h) { return '<option value="' + esc(h.sku) + '">' + esc(h.sku + '　' + h.name + '（持有 ' + h.qty + '）') + '</option>'; }).join(''); }
   function rAddRows(n) {
     var tb = $('rBody'), C = RCOLS[ROP];
     for (var i = 0; i < n; i++) { var tr = document.createElement('tr'); tr.innerHTML = C.map(function (c) { return '<td' + (c[0] === 'stk' ? ' class="stk"' : '') + '>' + rCell(c[0]) + '</td>'; }).join(''); tb.appendChild(tr); }
@@ -869,7 +895,7 @@ tr.off td{color:#9a9a9a}
   function rSetup(keepEmp) {
     ROP = rOp(); rNewToken();
     $('rHead').innerHTML = '<tr>' + RCOLS[ROP].map(function (c) { return '<th>' + esc(c[1]) + '</th>'; }).join('') + '</tr>';
-    $('rBody').innerHTML = ''; rAddRows(ROP === '換尺寸' ? 3 : 5);
+    $('rBody').innerHTML = ''; if (ROP !== '換尺寸') rAddRows(5);
     $('rEmpF').hidden = ROP === '入庫';
     $('rBasisF').hidden = ROP === '換尺寸' || ROP === '入庫';
     $('rOrgF').hidden = ROP !== '入庫'; if (!$('rOrg').options.length) $('rOrg').innerHTML = opts(META.orderUnits || ['總倉']);
@@ -879,6 +905,7 @@ tr.off td{color:#9a9a9a}
     $('rEmpList').innerHTML = ((ROP === '退回' ? META.allEmps : META.emps) || []).map(function (x) { return '<option value="' + esc(x) + '">'; }).join('');
     if (!keepEmp) $('rEmp').value = '';
     $('rmsg').className = 'msg'; $('rAfter').innerHTML = '';
+    HELD = null; HELDEMP = ''; if (ROP === '換尺寸' || ROP === '退回') rHeld();
   }
   function recInit() { $('rDate').value = META.today; $('rDate').max = META.today; $('rHandler').value = ME.name; rSetup(); }
   function rStk(tr) {
@@ -896,12 +923,13 @@ tr.off td{color:#9a9a9a}
     var e = ROP === '入庫' ? { v: '' } : rEmpVal(); if (e.err) { show($('rmsg'), 'bad', e.err); return; }
     if (e.v) $('rEmp').value = e.v;
     var lines = Array.prototype.map.call($('rBody').querySelectorAll('tr'), function (tr) {
-      var o = {}; ['sku', 'sku2', 'qty', 'loc', 'to'].forEach(function (k) { var el = tr.querySelector('[data-r=' + k + ']'); if (el) o[k] = k === 'qty' ? (el.value === '' ? '' : Number(el.value)) : el.value; }); return o;
-    }).filter(function (o) { return o.sku || o.sku2 || o.qty !== ''; });
+      var o = {}; ['sku', 'sku2', 'qty', 'loc', 'to'].forEach(function (k) { var el = tr.querySelector('[data-r=' + k + ']'); if (el) o[k] = k === 'qty' ? (el.value === '' ? '' : Number(el.value)) : el.value; });
+      var pk = tr.querySelector('[data-r=pick]'); if (pk) o.pick = pk.checked; return o;
+    }).filter(function (o) { return ROP === '換尺寸' ? o.pick : (o.sku || o.sku2 || o.qty !== ''); }).map(function (o) { delete o.pick; return o; });
     var errs = [];
     if (ROP !== '入庫' && !e.v) errs.push('未選員工');
     if (!$('rBasisF').hidden && !$('rBasis').value) errs.push(ROP === '退回' ? '未選退回原因' : '未選配發依據');
-    if (!lines.length) errs.push('沒有填任何明細');
+    if (!lines.length) errs.push(ROP === '換尺寸' ? '沒有勾選要換的制服' : '沒有填任何明細');
     lines.forEach(function (o, i) { var k = '第 ' + (i + 1) + ' 列'; if (!o.sku) errs.push(k + '未選料號'); if (ROP === '換尺寸' && !o.sku2) errs.push(k + '未選換成的料號'); if (!(o.qty > 0) || Math.floor(o.qty) !== o.qty) errs.push(k + '數量需為正整數'); });
     if (errs.length) { show($('rmsg'), 'bad', '未送出：\n' + errs.join('\n')); return; }
     var lim = [], lk = JSON.stringify([ROP, e.v, lines]);
@@ -944,7 +972,9 @@ tr.off td{color:#9a9a9a}
   document.addEventListener('change', function (ev) {
     var t = ev.target;
     if (t.name === 'rop') rSetup(true);
+    if (t.id === 'rEmp') rHeld();
     var k = t.getAttribute && t.getAttribute('data-r'); if (k === 'sku' || k === 'sku2' || k === 'loc') rStk(t.closest('tr'));
+    if (k === 'sku2' && ROP === '換尺寸') { var pk = t.closest('tr').querySelector('[data-r=pick]'); if (pk) pk.checked = !!t.value; }
   });
 
   /* ---- v0.13：料號狀態（停用／限用）、品項適用職務 ---- */
