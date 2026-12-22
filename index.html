@@ -6,7 +6,7 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://accounts.google.com/gsi/client; style-src 'self' 'unsafe-inline' https://accounts.google.com/gsi/style; frame-src https://accounts.google.com/gsi/; connect-src https://script.google.com https://script.googleusercontent.com https://accounts.google.com/gsi/; img-src 'self' data: https:; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <title>制服管理中控台</title>
-<script src="https://accounts.google.com/gsi/client" async></script>
+
 <style>
 :root{color-scheme:light dark;--bg:light-dark(#f3f6f4,#0c1311);--panel:light-dark(#fff,#141d1a);--ink:light-dark(#13201b,#e8f0eb);--mute:light-dark(#61726b,#93a69e);--line:light-dark(#e2e8e4,#22302b);--soft:light-dark(#eef3f0,#1b2622);--green:#00463c;--green2:light-dark(#0a6b58,#5fc7a8);--lime:#e6f5c8;--red:light-dark(#d23b24,#ff8a76);--redbg:light-dark(#fdebe7,#3a1a14);--amber:light-dark(#a46a00,#f3c35b);--amberbg:light-dark(#fff4d9,#3a2d0c);--ok:light-dark(#1f7a4d,#8fdcab);--okbg:light-dark(#e3f4ea,#163021);--blue:light-dark(#2459c7,#8fb2ff);--bluebg:light-dark(#e6eefc,#16223a)}
 *{box-sizing:border-box;min-width:0}
@@ -237,10 +237,12 @@ tr.off td{color:#9a9a9a}
       <div class="row" id="meBox" hidden>
         <div class="me"><span class="av" id="meAv"></span><span><span id="meName"></span><small id="meMail"></small></span></div>
         <button class="ibtn" id="refresh" type="button" aria-label="重新整理">↻ 更新</button>
+        <button class="ibtn" id="pwBtn" type="button">修改密碼</button>
         <button class="ibtn" id="logout" type="button">登出</button>
       </div>
     </div>
-    <p id="finding">請先用 Google 帳號登入。</p>
+    <p id="finding">請先登入。</p>
+    <div class="panel nbox" id="pwBox" hidden><h3>修改密碼</h3><div class="grid"><label class="f">目前密碼<input id="pwOld" type="password" autocomplete="current-password"></label><label class="f">新密碼<input id="pwNew" type="password" autocomplete="new-password"></label><label class="f">再輸入一次新密碼<input id="pwNew2" type="password" autocomplete="new-password"></label></div><div class="row"><button class="btn" id="pwSave" type="button">儲存</button><button class="btn ghost" id="pwCancel" type="button">取消</button></div><div id="pwMsg" class="msg"></div></div>
     <nav class="tabs hide" id="tabs" role="tablist">
       <button class="tab" role="tab" data-v="rec" aria-selected="true"><b class="num">＋</b><span>登記</span><small>領用・退回・入庫</small></button>
       <button class="tab adv" role="tab" data-v="issue" aria-selected="false"><b class="num">＋</b><span>發放登記</span><small>直接寫入帳本</small></button>
@@ -258,9 +260,10 @@ tr.off td{color:#9a9a9a}
 <main class="wrap">
   <!-- 登入 -->
   <section id="v-signin" class="panel signin">
-    <h2>請用 Google 帳號登入</h2>
-    <p>使用您在「人員」名單中的 Gmail。系統只會取得您的姓名與 Email，用來確認操作者身分。</p>
-    <div id="gbtn"></div>
+    <h2>登入</h2>
+    <p>選擇您的帳號，輸入個人密碼。連續輸錯 5 次會鎖定，需請管理員重設。登入後 12 小時內不用再登入。</p>
+    <div class="grid" style="max-width:560px"><label class="f">帳號<select id="lgId"><option value="">讀取中…</option></select></label><label class="f">密碼<input id="lgPw" type="password" autocomplete="current-password"></label></div>
+    <div class="row"><button class="btn" id="lgGo" type="button">登入</button><button class="btn ghost" id="lgForgot" type="button">忘記密碼</button></div>
     <div id="smsg" class="msg"></div>
   </section>
 
@@ -450,36 +453,62 @@ tr.off td{color:#9a9a9a}
 
   /* ---- 登入（Google Identity Services）---- */
   function jwtPayload(t) { try { return JSON.parse(decodeURIComponent(escape(atob(t.split('.')[1].replace(/-/g, '+').replace(/_/g, '/'))))); } catch (e) { return {}; } }
-  function onCredential(resp) {
-    IDT = resp.credential; IDEXP = (jwtPayload(IDT).exp || 0) * 1000;
-    try { sessionStorage.setItem('idt', IDT); } catch (e) {}
-    start();
+  function anon(action, data, cb) {   // v0.14：登入前的呼叫（帳號清單、登入、忘記密碼）
+    fetch(BACKEND_URL, { method: 'POST', redirect: 'follow', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ action: action, data: data || {} }) })
+      .then(function (r) { return r.json(); }).then(cb).catch(function (e) { cb({ ok: false, msg: '連線失敗：' + (e && e.message ? e.message : e) }); });
+  }
+  function onSession(tok, exp) { IDT = tok; IDEXP = exp; try { localStorage.setItem('ucs', JSON.stringify({ t: tok, e: exp })); } catch (e) {} start(); }
+  function loadAccounts() {
+    anon('accounts', {}, function (r) {
+      if (!r.ok) { $('lgId').innerHTML = '<option value="">讀取失敗</option>'; show($('smsg'), 'bad', r.msg); return; }
+      $('lgId').innerHTML = opts(r.accounts.map(function (x) { return { v: x.id, t: x.name + '（' + x.id + '）' }; }), '請選擇');
+      try { var last = localStorage.getItem('ucsId'); if (last) $('lgId').value = last; } catch (e) {}
+    });
+  }
+  function doLogin() {
+    var id = $('lgId').value, pw = $('lgPw').value;
+    if (!id || !pw) { show($('smsg'), 'bad', '請選擇帳號並輸入密碼'); return; }
+    $('lgGo').disabled = true; show($('smsg'), 'warn', '登入中…');
+    anon('login', { id: id, pw: pw }, function (r) {
+      $('lgGo').disabled = false; $('lgPw').value = '';
+      if (!r.ok) { show($('smsg'), 'bad', r.msg); return; }
+      try { localStorage.setItem('ucsId', id); } catch (e) {}
+      onSession(r.session, Date.now() + (r.hours || 12) * 36e5 - 60000);
+    });
+  }
+  function doForgot() {
+    var id = $('lgId').value; if (!id) { show($('smsg'), 'bad', '請先選擇帳號'); return; }
+    anon('forgot', { id: id }, function (r) { show($('smsg'), r.ok ? 'ok' : 'bad', r.ok ? r.msg + '\n管理員核准後會告訴您臨時密碼，登入後請按右上角「修改密碼」改掉。' : r.msg); });
+  }
+  function pwSave() {
+    if ($('pwNew').value !== $('pwNew2').value) { show($('pwMsg'), 'bad', '兩次輸入的新密碼不一樣'); return; }
+    call('pwchange', { old: $('pwOld').value, pw: $('pwNew').value }, function (r) {
+      show($('pwMsg'), r.ok ? 'ok' : 'bad', r.msg);
+      if (r.ok) { ['pwOld', 'pwNew', 'pwNew2'].forEach(function (k) { $(k).value = ''; }); setTimeout(function () { $('pwBox').hidden = true; }, 1500); }
+    }, function (r) { show($('pwMsg'), 'bad', r.msg); });
   }
   function initGis() {
-    if (!window.google || !google.accounts || !google.accounts.id) { setTimeout(initGis, 200); return; }
-    if (!CLIENT_ID) { show($('smsg'), 'bad', '網站尚未設定 Google 登入用戶端 ID，請洽系統管理員。'); return; }
-    google.accounts.id.initialize({ client_id: CLIENT_ID, callback: onCredential, auto_select: true, cancel_on_tap_outside: false, ux_mode: 'popup' });
-    google.accounts.id.renderButton($('gbtn'), { theme: 'filled_blue', size: 'large', shape: 'pill', text: 'signin_with', locale: 'zh-TW' });
-    var saved = null; try { saved = sessionStorage.getItem('idt'); } catch (e) {}
-    if (saved && (jwtPayload(saved).exp || 0) * 1000 > Date.now() + 60000) onCredential({ credential: saved });
-    else google.accounts.id.prompt();
+    document.addEventListener('keydown', function (ev) { if (ev.key === 'Enter' && ev.target && ev.target.id === 'lgPw') doLogin(); });
+    var x = null; try { x = JSON.parse(localStorage.getItem('ucs') || 'null'); } catch (e) {}
+    if (x && x.t && x.e > Date.now() + 60000) { onSession(x.t, x.e); return; }
+    loadAccounts();
   }
   function needLogin(msg) {
-    IDT = null; try { sessionStorage.removeItem('idt'); } catch (e) {}
+    IDT = null; try { localStorage.removeItem('ucs'); } catch (e) {}
     VIEWS.forEach(function (x) { $('v-' + x).className = 'hide'; });
     $('tabs').className = 'tabs hide'; $('meBox').hidden = true; $('v-signin').className = 'panel signin';
-    $('finding').textContent = '請先用 Google 帳號登入。';
+    $('finding').textContent = '請先登入。';
     if (msg) show($('smsg'), 'bad', msg);
-    if (window.google && google.accounts && google.accounts.id) google.accounts.id.prompt();
+    loadAccounts();
   }
 
   /* ---- 呼叫後端：Google 簽發的身分憑證＋操作，後端向 Google 驗證後才處理 ---- */
   function call(action, data, ok, fail) {
     if (!BACKEND_URL) { fail({ ok: false, msg: '網站尚未設定後端網址，請洽系統管理員。' }); return; }
     if (!IDT || IDEXP < Date.now() + 30000) { needLogin('登入已逾時，請重新登入（您填的內容已保留在畫面上）。'); fail({ ok: false, net: true, msg: '登入已逾時，請重新登入後再按一次。' }); return; }
-    fetch(BACKEND_URL, { method: 'POST', redirect: 'follow', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ idToken: IDT, action: action, data: data || {} }) })
+    fetch(BACKEND_URL, { method: 'POST', redirect: 'follow', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ session: IDT, action: action, data: data || {} }) })
       .then(function (r) { return r.text().then(function (t) { try { return JSON.parse(t); } catch (e) { throw new Error('後端回應無法解讀（HTTP ' + r.status + '）'); } }); })
-      .then(function (r) { if (r && !r.ok && /身分憑證無效|已過期/.test(r.msg || '')) { needLogin(r.msg); } ok(r); })
+      .then(function (r) { if (r && !r.ok && /身分憑證無效|已過期|登入已逾時/.test(r.msg || '')) { needLogin(r.msg); } ok(r); })
       .catch(function (e) { fail({ ok: false, net: true, msg: '連線失敗：' + (e && e.message ? e.message : e) }); });
   }
 
@@ -491,7 +520,7 @@ tr.off td{color:#9a9a9a}
       META = r.meta; ME = r.me;
       $('v-signin').className = 'hide'; $('tabs').className = 'tabs'; $('meBox').hidden = false;
       $('meAv').outerHTML = avatar(ME.name).replace('class="av"', 'class="av" id="meAv"');
-      $('meName').textContent = ME.name; $('meMail').textContent = ME.email;
+      $('meName').textContent = ME.name; $('meMail').textContent = String(ME.email).replace(/@員編$/, '').toUpperCase();
       buildForm(); bkInit(); fxSetup(); recInit();
       var dl = $('basisList') || document.createElement('datalist'); dl.id = 'basisList'; dl.innerHTML = opts(META.bases); document.body.appendChild(dl);
       ['send', 'bkSend', 'fxSend', 'rSend'].forEach(function (b) { $(b).disabled = !ME.canSubmit; });
@@ -657,7 +686,7 @@ tr.off td{color:#9a9a9a}
           '<span class="badge ' + (x.status === '寫入失敗' ? 'b-red' : (TYPE_BADGE[x.type] || 'b-plain')) + '">' + esc(x.status === '寫入失敗' ? '上次寫入失敗' : x.type) + '</span>' +
           '<div class="body"><div>原因：' + esc(x.reason) + '</div>' + (x.orig ? txBox(x.orig, '原交易') : (x.ref ? '<div class="msg bad">帳本中找不到原交易</div>' : '')) +
           (x.lines && x.lines.length ? '<p class="sub" style="margin:8px 0 4px">' + (x.type === '更正' ? '更正後內容（空白＝沿用原交易）' : '明細') + (x.rows > x.lines.length ? '（前 ' + x.lines.length + ' 列，共 ' + x.rows + ' 列）' : '') + '</p>' + linesTable(x.lines) : '') +
-          (x.newEmp ? newEmpBox(x.newEmp) : '') + (x.leave ? leaveBox(x.leave) : '') + (x.legacy ? '<p class="sub">' + esc(x.legacy) + '</p>' : '') + (x.msg ? '<p class="sub">上次訊息：' + esc(x.msg) + '</p>' : '') +
+          (x.newEmp ? newEmpBox(x.newEmp) : '') + (x.leave ? leaveBox(x.leave) : '') + (x.reset ? '<p class="sub">' + esc(x.reset.name + '（' + x.reset.id + '）') + ' 忘記密碼。按「核准」後，系統會產生 6 位數臨時密碼顯示在上方訊息，請轉告本人。</p>' : '') + (x.legacy ? '<p class="sub">' + esc(x.legacy) + '</p>' : '') + (x.msg ? '<p class="sub">上次訊息：' + esc(x.msg) + '</p>' : '') +
           '<div class="row" style="margin-top:12px"><button type="button" class="btn" data-id="' + esc(x.id) + '" data-ap="1">核准</button><button type="button" class="btn red" data-id="' + esc(x.id) + '" data-ap="0">退回</button></div></div></article>';
       }).join('');
     }, function (r) { show($('pmsg'), 'bad', r.msg); $('plist').innerHTML = ''; });
@@ -793,11 +822,11 @@ tr.off td{color:#9a9a9a}
         prods.forEach(function (p) { Object.keys(p.cells).sort(function (a, b) { return sizeKey(a) - sizeKey(b); }).forEach(function (z) { var c = p.cells[z]; if (!only || c.ok !== 0 || c.other !== 0 || c.err) lr.push(c); }); });
         return '<section class="panel"><div class="shead"><h3>' + itemH(co, it.name) + '</h3><span class="sub">可發 ' + it.tot + ' 件・' + lr.length + ' 個料號</span></div><div class="scroll"><table class="sl"><thead><tr><th>料號</th><th>品名</th><th class="n">可發</th><th class="n">其他區</th><th>各地點</th></tr></thead><tbody>' +
           lr.map(function (c) {
-            return '<tr' + (c.st === '停用' ? ' class="off"' : '') + '><td class="code">' + esc(c.sku) + '</td><td>' + esc(c.name) + stBadge(c) + isetBtn([c.sku]) + '</td><td class="n q' + (c.ok < 0 ? ' neg' : c.ok === 0 ? ' zero' : '') + '">' + c.ok + (c.err ? ' <i class="bad">？</i>' : '') + '</td><td class="n">' + (c.other ? esc(c.other) : '') + '</td><td class="locs">' + (c.locs.join('、') || '—') + '</td></tr>';
+            return '<tr' + (c.st === '停用' ? ' class="off"' : '') + '><td class="code">' + esc(c.sku) + '</td><td>' + esc(c.name) + itemBadge(c) + isetBtn([c.sku]) + '</td><td class="n q' + (c.ok < 0 ? ' neg' : c.ok === 0 ? ' zero' : '') + '">' + c.ok + (c.err ? ' <i class="bad">？</i>' : '') + '</td><td class="n">' + (c.other ? esc(c.other) : '') + '</td><td class="locs">' + (c.locs.join('、') || '—') + '</td></tr>';
           }).join('') + '</tbody></table></div></section>';
       }
       var body = prods.map(function (p) {
-        return '<tr' + (p.st === '停用' ? ' class="off"' : '') + '><td>' + esc(p.name) + stBadge(p) + isetBtn(Object.keys(p.cells).map(function (z) { return p.cells[z].sku; })) + '</td>' + sizes.map(function (z) {
+        return '<tr' + (p.st === '停用' ? ' class="off"' : '') + '><td>' + esc(p.name) + itemBadge(p) + isetBtn(Object.keys(p.cells).map(function (z) { return p.cells[z].sku; })) + '</td>' + sizes.map(function (z) {
           var c = p.cells[z];
           if (!c) return '<td class="na">·</td>';
           var cls = c.ok < 0 ? ' neg' : c.ok === 0 ? ' zero' : '';
@@ -927,7 +956,7 @@ tr.off td{color:#9a9a9a}
   function ordOf(x) { return x.ord === '' || x.ord == null || isNaN(Number(x.ord)) ? 50 : Number(x.ord); }   // 品項表 O 欄「排序」，空白排中間（50）
   function itemLab(co, g) { return g; }
   function itemH(co, g) { var m = String(g).match(/^(.*?)([－（].*)$/); return m ? esc(m[1]) + '<small>' + esc(m[2]) + '</small>' : esc(g); }
-  function stBadge(o) { if (!o || !o.st) return ''; return '<span class="tag ' + (o.st === '停用' ? 'off' : 'lim') + '">' + esc(o.st + (o.note ? '：' + o.note : '')) + '</span>'; }
+  function itemBadge(o) { if (!o || !o.st) return ''; return '<span class="tag ' + (o.st === '停用' ? 'off' : 'lim') + '">' + esc(o.st + (o.note ? '：' + o.note : '')) + '</span>'; }
   function isetBtn(skus) { return canItem() ? ' <button class="linkbtn iset" type="button" data-skus="' + esc(skus.join(',')) + '">設定</button>' : ''; }
   var ISKUS = [];
   function itemOpen(b) {
@@ -1320,7 +1349,9 @@ tr.off td{color:#9a9a9a}
     if (id === 'send') send();
     else if (id === 'reset') { resetForm(); $('imsg').className = 'msg'; }
     else if (id === 'refresh') { counts(); if (VIEW === 'pending') loadPending(); if (VIEW === 'mine') loadMine(); if (VIEW === 'stock') loadStock(); else fetchStock(); toast('已更新'); }
-    else if (id === 'logout') { if (window.google) google.accounts.id.disableAutoSelect(); needLogin(); $('smsg').className = 'msg'; }
+    else if (id === 'pwBtn') { $('pwBox').hidden = false; $('pwMsg').className = 'msg'; $('pwOld').focus(); } else if (id === 'pwCancel') $('pwBox').hidden = true; else if (id === 'pwSave') pwSave();
+    else if (id === 'lgGo') doLogin(); else if (id === 'lgForgot') doForgot();
+    else if (id === 'logout') { needLogin(); $('pwBox').hidden = true; $('smsg').className = 'msg'; }
     else if (id === 'bkAdd') addRows($('bkRows'), 5, META.rowTypes, false);
     else if (id === 'bkPasteBtn') $('bkPasteBox').classList.toggle('hide');
     else if (id === 'bkPasteGo') { var n = pasteInto($('bkRows'), $('bkPaste').value, META.rowTypes); show($('bkmsg'), 'ok', '已套用 ' + n + ' 列，請檢查後再送出。'); $('bkPasteBox').classList.add('hide'); $('bkPaste').value = ''; }
