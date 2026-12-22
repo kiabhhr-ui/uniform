@@ -998,7 +998,7 @@ tr.off td{color:#9a9a9a}
     var g2 = gs.filter(function (g) { return g !== $('nG1').value; });
     if ($('nG2').dataset.for !== $('nG1').value) { $('nG2').innerHTML = opts(g2); $('nG2').dataset.for = $('nG1').value; roleOpts($('nG2').value, 'nR2'); }
     $('nSet2').hidden = !$('nTwo').checked;
-    var sales = ($('nG1').value === 'SS' && $('nR1').value === '銷售顧問') || ($('nTwo').checked && $('nG2').value === 'SS' && $('nR2').value === '銷售顧問');
+    var sales = ($('nG1').value === 'SS' && $('nR1').value.indexOf('銷售顧問') === 0) || ($('nTwo').checked && $('nG2').value === 'SS' && $('nR2').value.indexOf('銷售顧問') === 0);
     $('nBrandRow').hidden = !sales; if (!sales) $('nBrand').value = '';
   }
   function newEmpOpen() {
