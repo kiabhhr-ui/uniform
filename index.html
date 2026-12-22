@@ -150,6 +150,11 @@ body.showadv .tabx{background:#ffffff24}
 .rl select,.rl input{width:100%}
 #rHint{margin:4px 0 10px}
 .linkbtn{background:none;border:0;color:var(--green2);cursor:pointer;font-size:12px;padding:0 4px;text-decoration:underline}
+.tag{display:inline-block;font-size:11px;line-height:1.6;border-radius:6px;padding:0 6px;margin-inline-start:6px;vertical-align:middle;white-space:nowrap}
+.tag.off{background:#e9e9e9;color:#666}
+.tag.lim{background:#fff1cc;color:#7a5200}
+tr.off td{color:#9a9a9a}
+.shead h3 small{font-size:14px;font-weight:500;color:var(--mute);margin-inline-start:2px}
 .segrow{display:flex;flex-wrap:wrap;gap:0 12px;align-items:center}
 .sl{width:100%;min-width:560px}
 .sl th,.sl td{padding:8px 10px;border-bottom:1px solid var(--line);font-size:14px;text-align:start;vertical-align:top}
@@ -369,6 +374,14 @@ body.showadv .tabx{background:#ffffff24}
     </div>
     <div id="sMiss"></div>
     <div class="kpis" id="sKpi"></div>
+    <div class="panel nbox" id="iBox" hidden>
+      <h3>料號狀態設定</h3><p class="sub" id="iWhat"></p>
+      <div class="seg" role="radiogroup" aria-label="狀態"><label><input type="radio" name="ist" value="" checked>使用中</label><label><input type="radio" name="ist" value="限用">限用（可發，發放時提醒）</label><label><input type="radio" name="ist" value="停用">停用（不能發放、入庫）</label></div>
+      <div class="grid" style="margin-top:10px"><label class="f">說明（選填，例如「限業助」）<input id="iNote" maxlength="60" autocomplete="off"></label></div>
+      <p class="sub">停用的料號仍留在庫存與盤點表，也可以登記退回；隨時可以改回「使用中」。修改會記在「送出紀錄」。</p>
+      <div class="row"><button class="btn" id="iSave" type="button">儲存</button><button class="btn ghost" id="iCancel" type="button">取消</button></div>
+      <div id="imsg2" class="msg"></div>
+    </div>
     <div id="slist"></div>
   </section>
 
@@ -512,7 +525,7 @@ body.showadv .tabx{background:#ffffff24}
   /* ---- 發放登記 ---- */
   function newToken() { var u = (window.crypto && crypto.randomUUID) ? crypto.randomUUID() : (Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 12)); TOKEN = 'W-' + u; }
   function opts(list, blank) { return (blank ? '<option value="">' + esc(blank) + '</option>' : '') + list.map(function (x) { var v = typeof x === 'string' ? x : x.v, t = typeof x === 'string' ? x : x.t; return '<option value="' + esc(v) + '">' + esc(t) + '</option>'; }).join(''); }
-  function skuOpts(blank) { return opts(META.skus.map(function (s) { return { v: s.sku, t: s.sku + '　' + s.name }; }), blank); }
+  function skuOpts(blank, all) { return opts(META.skus.filter(function (s) { return all || s.st !== '停用'; }).map(function (s) { return { v: s.sku, t: s.sku + '　' + s.name + (s.st ? '〔' + s.st + (s.note ? '：' + s.note : '') + '〕' : '') }; }), blank); }
   function buildForm() {
     $('emp').innerHTML = opts(META.emps, '（請選員工）');
     $('basis').innerHTML = opts(META.bases, '（請選配發依據）');
@@ -552,7 +565,7 @@ body.showadv .tabx{background:#ffffff24}
     if (k === 'qty') return '<input data-k="qty" type="number" step="1" aria-label="數量">';
     if (k === 'type') return '<select data-k="type" aria-label="異動類型"></select>';
     if (k === 'emp') return '<select data-k="emp" aria-label="員工">' + opts(META.allEmps, keep ? b : '（無）') + '</select>';
-    if (k === 'sku') return '<select data-k="sku" aria-label="料號">' + skuOpts(keep ? b : '（料號）') + '</select>';
+    if (k === 'sku') return '<select data-k="sku" aria-label="料號">' + skuOpts(keep ? b : '（料號）', true) + '</select>';
     if (k === 'loc') return '<select data-k="loc" aria-label="庫存地點">' + (keep ? '<option value="">' + b + '</option>' : '') + opts(META.allLocs) + '</select>';
     if (k === 'toLoc') return '<select data-k="toLoc" aria-label="調入地點">' + opts(META.allLocs, keep ? b : '（無）') + '</select>';
     return '<input data-k="' + k + '"' + (k === 'basis' ? ' list="basisList"' : '') + (keep ? ' placeholder="沿用"' : '') + ' aria-label="' + ({ basis: '配發依據', ref: '關聯單號', note: '備註' }[k]) + '">';
@@ -643,7 +656,7 @@ body.showadv .tabx{background:#ffffff24}
           '<span class="badge ' + (x.status === '寫入失敗' ? 'b-red' : (TYPE_BADGE[x.type] || 'b-plain')) + '">' + esc(x.status === '寫入失敗' ? '上次寫入失敗' : x.type) + '</span>' +
           '<div class="body"><div>原因：' + esc(x.reason) + '</div>' + (x.orig ? txBox(x.orig, '原交易') : (x.ref ? '<div class="msg bad">帳本中找不到原交易</div>' : '')) +
           (x.lines && x.lines.length ? '<p class="sub" style="margin:8px 0 4px">' + (x.type === '更正' ? '更正後內容（空白＝沿用原交易）' : '明細') + (x.rows > x.lines.length ? '（前 ' + x.lines.length + ' 列，共 ' + x.rows + ' 列）' : '') + '</p>' + linesTable(x.lines) : '') +
-          (x.newEmp ? newEmpBox(x.newEmp) : '') + (x.legacy ? '<p class="sub">' + esc(x.legacy) + '</p>' : '') + (x.msg ? '<p class="sub">上次訊息：' + esc(x.msg) + '</p>' : '') +
+          (x.newEmp ? newEmpBox(x.newEmp) : '') + (x.leave ? leaveBox(x.leave) : '') + (x.legacy ? '<p class="sub">' + esc(x.legacy) + '</p>' : '') + (x.msg ? '<p class="sub">上次訊息：' + esc(x.msg) + '</p>' : '') +
           '<div class="row" style="margin-top:12px"><button type="button" class="btn" data-id="' + esc(x.id) + '" data-ap="1">核准</button><button type="button" class="btn red" data-id="' + esc(x.id) + '" data-ap="0">退回</button></div></div></article>';
       }).join('');
     }, function (r) { show($('pmsg'), 'bad', r.msg); $('plist').innerHTML = ''; });
@@ -740,7 +753,7 @@ body.showadv .tabx{background:#ffffff24}
     locs.sort(function (a, b) { return ((b === '總倉') - (a === '總倉')) || a.localeCompare(b, 'zh-Hant'); });
     cats.sort(function (a, b) { return a.localeCompare(b, 'zh-Hant'); });
     $('sLoc').innerHTML = opts(locs, '全部地點'); $('sLoc').value = locs.indexOf(loc0) >= 0 ? loc0 : '';
-    $('sCat').innerHTML = opts(cats, '全部品項'); $('sCat').value = cats.indexOf(cat0) >= 0 ? cat0 : '';
+    $('sCat').innerHTML = opts(cats.map(function (c) { return { v: c, t: itemLab(co, c) }; }), '全部品項'); $('sCat').value = cats.indexOf(cat0) >= 0 ? cat0 : '';
   }
   function kpi(n, label, warn) { return '<div class="kpi' + (warn ? ' warn' : '') + '"><b>' + esc(n) + '</b><span>' + esc(label) + '</span></div>'; }
   function renderStock() {
@@ -749,7 +762,7 @@ body.showadv .tabx{background:#ffffff24}
     STOCK.rows.forEach(function (x) {
       if (x.group !== co || (loc && x.loc !== loc) || (cat && x.item !== cat)) return;
       if (q && (x.sku + ' ' + x.name).toLowerCase().indexOf(q) < 0) return;
-      var s = sk[x.sku] || (sk[x.sku] = { sku: x.sku, name: x.name, item: x.item || '未分類', ok: 0, other: 0, err: 0, oloc: [], locs: [] });
+      var s = sk[x.sku] || (sk[x.sku] = { sku: x.sku, name: x.name, item: x.item || '未分類', ok: 0, other: 0, err: 0, oloc: [], locs: [], st: x.st || '', note: x.note || '' });
       if (x.qty === null) { s.err++; s.locs.push('<i class="bad">' + esc(x.loc) + ' 公式錯誤</i>'); return; }
       if (x.qty !== 0) s.locs.push(esc(x.loc) + ' ' + esc(x.qty) + (x.issuable ? '' : '（不可發）'));
       if (x.issuable) s.ok += x.qty; else { s.other += x.qty; if (x.qty) s.oloc.push(x.loc + ' ' + x.qty); }
@@ -760,7 +773,7 @@ body.showadv .tabx{background:#ffffff24}
       s.lab = p[1] !== col ? p[1] : '';
       var it = items[s.item] || (items[s.item] = { name: s.item, prods: {}, sizes: [], tot: 0 });
       var pr = it.prods[key] || (it.prods[key] = { name: p[0].replace(/\s+_/g, '_').replace(/\s{2,}/g, ' '), cells: {}, tot: 0, any: false });
-      pr.cells[col] = s; pr.tot += s.ok; pr.any = pr.any || s.ok !== 0 || s.other !== 0 || s.err > 0;
+      pr.cells[col] = s; if (s.st) { pr.st = s.st; pr.note = s.note; } pr.tot += s.ok; pr.any = pr.any || s.ok !== 0 || s.other !== 0 || s.err > 0;
       if (it.sizes.indexOf(col) < 0) it.sizes.push(col);
       it.tot += s.ok; nSku++; tot += s.ok; if (s.ok <= 0) zero++;
     });
@@ -777,20 +790,20 @@ body.showadv .tabx{background:#ffffff24}
       if (stockView() === 'list') {
         var lr = [];
         prods.forEach(function (p) { Object.keys(p.cells).sort(function (a, b) { return sizeKey(a) - sizeKey(b); }).forEach(function (z) { var c = p.cells[z]; if (!only || c.ok !== 0 || c.other !== 0 || c.err) lr.push(c); }); });
-        return '<section class="panel"><div class="shead"><h3>' + esc(it.name) + '</h3><span class="sub">可發 ' + it.tot + ' 件・' + lr.length + ' 個料號</span></div><div class="scroll"><table class="sl"><thead><tr><th>料號</th><th>品名</th><th class="n">可發</th><th class="n">其他區</th><th>各地點</th></tr></thead><tbody>' +
+        return '<section class="panel"><div class="shead"><h3>' + itemH(co, it.name) + '</h3><span class="sub">可發 ' + it.tot + ' 件・' + lr.length + ' 個料號</span></div><div class="scroll"><table class="sl"><thead><tr><th>料號</th><th>品名</th><th class="n">可發</th><th class="n">其他區</th><th>各地點</th></tr></thead><tbody>' +
           lr.map(function (c) {
-            return '<tr><td class="code">' + esc(c.sku) + '</td><td>' + esc(c.name) + '</td><td class="n q' + (c.ok < 0 ? ' neg' : c.ok === 0 ? ' zero' : '') + '">' + c.ok + (c.err ? ' <i class="bad">？</i>' : '') + '</td><td class="n">' + (c.other ? esc(c.other) : '') + '</td><td class="locs">' + (c.locs.join('、') || '—') + '</td></tr>';
+            return '<tr' + (c.st === '停用' ? ' class="off"' : '') + '><td class="code">' + esc(c.sku) + '</td><td>' + esc(c.name) + stBadge(c) + isetBtn([c.sku]) + '</td><td class="n q' + (c.ok < 0 ? ' neg' : c.ok === 0 ? ' zero' : '') + '">' + c.ok + (c.err ? ' <i class="bad">？</i>' : '') + '</td><td class="n">' + (c.other ? esc(c.other) : '') + '</td><td class="locs">' + (c.locs.join('、') || '—') + '</td></tr>';
           }).join('') + '</tbody></table></div></section>';
       }
       var body = prods.map(function (p) {
-        return '<tr><td>' + esc(p.name) + '</td>' + sizes.map(function (z) {
+        return '<tr' + (p.st === '停用' ? ' class="off"' : '') + '><td>' + esc(p.name) + stBadge(p) + isetBtn(Object.keys(p.cells).map(function (z) { return p.cells[z].sku; })) + '</td>' + sizes.map(function (z) {
           var c = p.cells[z];
           if (!c) return '<td class="na">·</td>';
           var cls = c.ok < 0 ? ' neg' : c.ok === 0 ? ' zero' : '';
           return '<td class="q' + cls + '" title="' + esc(c.sku + (c.oloc.length ? '；' + c.oloc.join('、') + '（不可發）' : '') + (c.err ? '；公式錯誤' : '')) + '">' + c.ok + (c.lab ? '<span class="lab">' + esc(c.lab) + '</span>' : '') + (c.err ? '<span class="oth bad">公式錯誤</span>' : '') + (c.other ? '<span class="oth">+' + esc(c.other) + ' 其他區</span>' : '') + '</td>';
         }).join('') + '<td class="q t' + (p.tot <= 0 ? ' zero' : '') + '">' + p.tot + '</td></tr>';
       }).join('');
-      return '<section class="panel"><div class="shead"><h3>' + esc(it.name) + '</h3><span class="sub">可發 ' + it.tot + ' 件・' + prods.length + ' 款</span></div><div class="scroll"><table class="mx"><thead><tr><th>款式</th>' +
+      return '<section class="panel"><div class="shead"><h3>' + itemH(co, it.name) + '</h3><span class="sub">可發 ' + it.tot + ' 件・' + prods.length + ' 款</span></div><div class="scroll"><table class="mx"><thead><tr><th>款式</th>' +
         sizes.map(function (z) { return '<th>' + esc(z) + '</th>'; }).join('') + '<th class="t">合計</th></tr></thead><tbody>' + body + '</tbody></table></div></section>';
     }).join('');
     $('slist').innerHTML = cards ? '<div class="scards">' + cards + '</div>' : '<div class="empty"><b>沒有符合的品項</b>' + (only ? '可以取消「只看有庫存」，或' : '') + '清除搜尋、改選「全部品項」或「全部地點」。</div>';
@@ -813,7 +826,7 @@ body.showadv .tabx{background:#ffffff24}
   function rNewToken() { var u = (window.crypto && crypto.randomUUID) ? crypto.randomUUID() : (Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 12)); RTOKEN = 'W-' + u; }
   function rOp() { var r = document.querySelector('input[name=rop]:checked'); return r ? r.value : '領用'; }
   function rCell(k) {
-    if (k === 'sku' || k === 'sku2') return '<select data-r="' + k + '" aria-label="料號">' + skuOpts('（選擇料號）') + '</select>';
+    if (k === 'sku' || k === 'sku2') return '<select data-r="' + k + '" aria-label="料號">' + skuOpts('（選擇料號）', ROP === '退回' || (ROP === '換尺寸' && k === 'sku')) + '</select>';
     if (k === 'qty') return '<input data-r="qty" type="number" min="1" step="1" inputmode="numeric" aria-label="數量">';
     if (k === 'loc') return '<select data-r="loc" aria-label="地點">' + opts(ROP === '入庫' ? ['總倉', '二手區'] : (META.locs || ['總倉'])) + '</select>';
     if (k === 'to') return '<select data-r="to" aria-label="去向">' + opts(ROP === '換尺寸' ? ['總倉', '二手區'] : ['總倉', '二手區', '報廢區']) + '</select>';
@@ -860,6 +873,10 @@ body.showadv .tabx{background:#ffffff24}
     if (!lines.length) errs.push('沒有填任何明細');
     lines.forEach(function (o, i) { var k = '第 ' + (i + 1) + ' 列'; if (!o.sku) errs.push(k + '未選料號'); if (ROP === '換尺寸' && !o.sku2) errs.push(k + '未選換成的料號'); if (!(o.qty > 0) || Math.floor(o.qty) !== o.qty) errs.push(k + '數量需為正整數'); });
     if (errs.length) { show($('rmsg'), 'bad', '未送出：\n' + errs.join('\n')); return; }
+    var lim = [], lk = JSON.stringify([ROP, e.v, lines]);
+    if (ROP !== '退回') lines.forEach(function (o) { var k = ROP === '換尺寸' ? o.sku2 : o.sku, f = META.skus.filter(function (x) { return x.sku === k; })[0], t = f && f.st === '限用' ? k + '（' + (f.note || '限用') + '）' : ''; if (t && lim.indexOf(t) < 0) lim.push(t); });
+    if (lim.length && rSend.ok !== lk) { rSend.ok = lk; show($('rmsg'), 'warn', '⚠ 下列料號是「限用」：\n' + lim.join('\n') + '\n確認要登記，請再按一次「送出」。'); return; }
+    rSend.ok = '';
     var data = { token: RTOKEN, op: ROP, emp: e.v, basis: $('rBasisF').hidden ? '' : $('rBasis').value, date: $('rDate').value, note: $('rNote').value.trim(), lines: lines };
     $('rSend').disabled = true; show($('rmsg'), 'warn', '送出中，請勿關閉畫面…');
     call('record', data, done, done);
@@ -898,6 +915,60 @@ body.showadv .tabx{background:#ffffff24}
     if (t.name === 'rop') rSetup(true);
     var k = t.getAttribute && t.getAttribute('data-r'); if (k === 'sku' || k === 'sku2' || k === 'loc') rStk(t.closest('tr'));
   });
+
+  /* ---- v0.13：料號狀態（停用／限用）、品項適用職務 ---- */
+  function canItem() { return !!(ME && (ME.approveTypes || []).indexOf('品項管理') >= 0); }
+  function roleOf(co, item) { var r = STOCK && STOCK.roles && STOCK.roles[co + '|' + item]; return r && r.length ? '－' + r.join('、') : '（未列入配發標準）'; }
+  function itemLab(co, item) { return item + roleOf(co, item); }
+  function itemH(co, item) { return esc(item) + '<small>' + esc(roleOf(co, item)) + '</small>'; }
+  function stBadge(o) { if (!o || !o.st) return ''; return '<span class="tag ' + (o.st === '停用' ? 'off' : 'lim') + '">' + esc(o.st + (o.note ? '：' + o.note : '')) + '</span>'; }
+  function isetBtn(skus) { return canItem() ? ' <button class="linkbtn iset" type="button" data-skus="' + esc(skus.join(',')) + '">設定</button>' : ''; }
+  var ISKUS = [];
+  function itemOpen(b) {
+    ISKUS = b.getAttribute('data-skus').split(',');
+    var f = STOCK.rows.filter(function (r) { return r.sku === ISKUS[0]; })[0] || {};
+    $('iWhat').textContent = ISKUS.length > 1 ? splitName(f.name || '')[0] + '：全部 ' + ISKUS.length + ' 個尺寸（' + ISKUS.join('、') + '）' : ISKUS[0] + '　' + (f.name || '');
+    var r = document.querySelector('input[name=ist][value="' + (f.st || '') + '"]'); if (r) r.checked = true;
+    $('iNote').value = f.note || ''; $('imsg2').className = 'msg'; $('iBox').hidden = false;
+    $('iBox').scrollIntoView({ block: 'center' });
+  }
+  function itemSave() {
+    var r = document.querySelector('input[name=ist]:checked'), st = r ? r.value : '', note = $('iNote').value.trim();
+    $('iSave').disabled = true; show($('imsg2'), 'warn', '儲存中…');
+    call('itemset', { skus: ISKUS, st: st, note: note }, function (x) {
+      $('iSave').disabled = false;
+      if (!x.ok) { show($('imsg2'), 'bad', x.msg); return; }
+      [STOCK.rows, META.skus].forEach(function (L) { L.forEach(function (y) { if (ISKUS.indexOf(y.sku) >= 0) { y.st = st; y.note = st ? note : ''; } }); });
+      $('iBox').hidden = true; toast(x.msg); renderStock();
+    }, function (x) { $('iSave').disabled = false; show($('imsg2'), 'bad', x.msg); });
+  }
+  /* ---- v0.13：員工離職（需核准） ---- */
+  function leaveUI(e) {
+    var sub = ME && ME.canSubmit;
+    if (e.end) return '<div class="msg warn">已離職（' + esc(e.end) + '）。這位員工的領取紀錄、簽收單都保留在下面，照常可以查詢、列印。' + (sub ? '要收回制服，按「登記退回」（退回原因會帶入「離職退回」）。' : '') + '</div>' + (sub ? '<div class="row"><button class="btn ghost" id="eRet" type="button">登記退回</button></div>' : '');
+    if (!sub) return '';
+    return '<div class="row" style="margin-top:8px"><button class="btn ghost" id="eLeave" type="button">辦理離職</button></div>' +
+      '<div class="nbox" id="lBox" hidden><h3>辦理離職</h3><p class="sub">送出後建立「員工離職」申請，核准人核准後才寫入離職日並結束職務期間。領取紀錄全部保留，離職後仍可在這裡查詢。</p>' +
+      '<div class="grid"><label class="f">離職日<input id="lDate" type="date"></label><label class="f">原因（選填）<input id="lWhy" autocomplete="off" maxlength="60"></label></div>' +
+      '<div class="row"><button class="btn" id="lSend" type="button">送出離職申請</button><button class="btn ghost" id="lCancel" type="button">取消</button></div><div id="lmsg" class="msg"></div></div>';
+  }
+  function leaveBox(l) {
+    return '<table class="ebox"><tr><th>員工</th><td>' + esc(l.id + ' ' + (l.name || '')) + '</td></tr><tr><th>離職日</th><td>' + esc(l.date) + '</td></tr>' + (l.reason ? '<tr><th>原因</th><td>' + esc(l.reason) + '</td></tr>' : '') + '</table><p class="sub">核准後：員工表寫入離職日、職務期間結束；帳本與領取紀錄不變。</p>';
+  }
+  function leaveSend() {
+    var d = $('lDate').value; if (!d) { show($('lmsg'), 'bad', '請選離職日'); return; }
+    $('lSend').disabled = true; show($('lmsg'), 'warn', '送出中…');
+    call('leave', { emp: EMP.emp.id, date: d, reason: $('lWhy').value.trim() }, function (r) {
+      $('lSend').disabled = !!r.ok;
+      show($('lmsg'), r.ok ? 'ok' : 'bad', r.ok ? r.msg + '\n核准後才會生效；在那之前仍是在職。' : r.msg);
+      if (r.ok) counts();
+    }, function (r) { $('lSend').disabled = false; show($('lmsg'), 'bad', r.msg); });
+  }
+  function goReturn() {
+    var e = EMP.emp, v = (META.allEmps || []).filter(function (x) { return x.split(/\s+/)[0] === e.id; })[0] || (e.id + ' ' + e.name);
+    go('rec'); var r = document.querySelector('input[name=rop][value="退回"]'); r.checked = true; rSetup(true);
+    $('rEmp').value = v; $('rBasis').value = '離職退回';
+  }
 
   /* ---- 員工明細（v0.11） ---- */
   function newEmpBox(d) {
@@ -994,7 +1065,7 @@ body.showadv .tabx{background:#ffffff24}
     var e = EMP.emp, gname = { KIA: 'Kia', SS: 'SS' };
     var head = '<div class="panel"><div class="ehead"><h3>' + esc(e.name) + '</h3><span>' + esc(e.id) + '</span><span>' + esc(e.sex) + '</span><span>到職 ' + esc(e.start || '—') + '</span>' + (e.end ? '<span class="bad">離職 ' + esc(e.end) + '</span>' : '') + '</div>' +
       '<div class="ehead"><span>' + esc([e.company, e.dept, e.title, e.site].filter(Boolean).join('・')) + '</span></div>' +
-      '<ul class="eper">' + EMP.periods.map(function (p) { return '<li>' + esc(gname[p.group] || p.group) + '｜' + esc(p.role) + '（' + esc(p.from) + ' 起' + (p.to ? '，至 ' + esc(p.to) : '') + '）</li>'; }).join('') + '</ul></div>';
+      '<ul class="eper">' + EMP.periods.map(function (p) { return '<li>' + esc(gname[p.group] || p.group) + '｜' + esc(p.role) + '（' + esc(p.from) + ' 起' + (p.to ? '，至 ' + esc(p.to) : '') + '）</li>'; }).join('') + '</ul>' + leaveUI(e) + '</div>';
     var ck = EMP.check.filter(function (c) { return c.due || c.got || c.hold || c.short || c.over; });
     var NEG = ['尺寸更換－退回', '離職退回', '調職繳回'];
     var tbl = ck.length ? '<p class="sub">點有「▸」的品項可以展開，看實際領了哪個料號（品牌、尺寸）。</p><div class="scroll"><table class="sl"><thead><tr><th>公司</th><th>品項</th><th class="n">累計應發</th><th class="n">累計已發</th><th class="n">目前持有</th><th class="n">尚缺</th><th class="n">超額</th><th>尺寸</th><th>判斷</th></tr></thead><tbody>' +
@@ -1064,7 +1135,7 @@ body.showadv .tabx{background:#ffffff24}
     STOCK.rows.forEach(function (x) {
       if (x.group !== co || (cat && x.item !== cat)) return;
       if (q && (x.sku + ' ' + x.name).toLowerCase().indexOf(q) < 0) return;
-      var r = by[x.sku] || (by[x.sku] = { sku: x.sku, name: x.name, item: x.item || '未分類', q: {} });
+      var r = by[x.sku] || (by[x.sku] = { sku: x.sku, name: x.name, item: x.item || '未分類', st: x.st || '', q: {} });
       r.q[x.loc] = x.qty; if (locs.indexOf(x.loc) < 0) locs.push(x.loc);
     });
     locs.sort(function (a, b) { return ((b === '總倉') - (a === '總倉')) || a.localeCompare(b, 'zh-Hant'); });
@@ -1081,9 +1152,9 @@ body.showadv .tabx{background:#ffffff24}
       var body = '', last = '', n = 0, tot = 0;
       sc.list.forEach(function (r) {
         if (!(loc in r.q)) return;
-        if (r.item !== last) { last = r.item; body += '<tr class="grp"><td colspan="6">' + esc(r.item) + '</td></tr>'; }
+        if (r.item !== last) { last = r.item; body += '<tr class="grp"><td colspan="6">' + esc(itemLab(stockCo(), r.item)) + '</td></tr>'; }
         var v = r.q[loc]; n++; tot += v || 0;
-        body += '<tr><td class="c">' + n + '</td><td>' + esc(r.sku) + '</td><td>' + esc(r.name) + '</td><td class="n">' + (v === null ? '公式錯誤' : v) + '</td><td class="blank"></td><td class="blank"></td></tr>';
+        body += '<tr><td class="c">' + n + '</td><td>' + esc(r.sku) + '</td><td>' + esc(r.name) + (r.st ? '〔' + esc(r.st) + '〕' : '') + '</td><td class="n">' + (v === null ? '公式錯誤' : v) + '</td><td class="blank"></td><td class="blank"></td></tr>';
       });
       return '<div class="pg"><table class="pk"><colgroup><col style="width:7%"><col style="width:19%"><col style="width:38%"><col style="width:11%"><col style="width:11%"><col style="width:14%"></colgroup>' +
         '<thead><tr><td colspan="6" class="t1">' + esc(sc.co) + ' 制服盤點表</td></tr>' +
@@ -1169,7 +1240,7 @@ body.showadv .tabx{background:#ffffff24}
     var first = R + 1, last = '', n = 0;
     sc.list.forEach(function (r) {
       if (!(loc in r.q)) return;
-      if (r.item !== last) { last = r.item; var g = row(span(r.item, 4, W), 22); mg('A' + g + ':G' + g); }
+      if (r.item !== last) { last = r.item; var g = row(span(itemLab(stockCo(), r.item), 4, W), 22); mg('A' + g + ':G' + g); }
       n++; var v = r.q[loc], k = R + 1;
       row([{ v: n, s: 6 }, { v: r.sku, s: 5 }, { v: r.name, s: 5 }, v === null ? { v: '公式錯誤', s: 6 } : { v: v, s: 7 }, { v: '', s: 8 }, { f: 'IF(E' + k + '="","",E' + k + '-D' + k + ')', s: 8 }, { v: '', s: 5 }], 20);
     });
@@ -1215,6 +1286,8 @@ body.showadv .tabx{background:#ffffff24}
     if (b.id === 'eGo') loadEmp(); else if (b.id === 'ePrint') printSheets(); else if (b.id === 'sPrint') printStock(); else if (b.id === 'sCsv') xlsxStock();
     else if (b.id === 'rSend') rSend(); else if (b.id === 'rMore') rAddRows(4); else if (b.id === 'rReset') { rSetup(); $('rNote').value = ''; } else if (b.id === 'rPrint') rPrint(b);
     else if (b.id === 'advBtn') document.body.classList.toggle('showadv'); else if (b.classList.contains('fixit')) openFix(b.getAttribute('data-id'));
+    else if (b.id === 'eLeave') { $('lBox').hidden = false; $('lDate').value = META.today; } else if (b.id === 'lCancel') $('lBox').hidden = true; else if (b.id === 'lSend') leaveSend(); else if (b.id === 'eRet') goReturn();
+    else if (b.classList.contains('iset')) itemOpen(b); else if (b.id === 'iSave') itemSave(); else if (b.id === 'iCancel') $('iBox').hidden = true;
     else if (b.id === 'eNew') newEmpOpen(); else if (b.id === 'nSend') newEmpSend(); else if (b.id === 'nCancel') { $('nBox').hidden = true; }
   });
   document.addEventListener('click', function (ev) {
