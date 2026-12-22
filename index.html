@@ -227,6 +227,14 @@ tr.off td{color:#9a9a9a}
 .ss td.sbox{height:20mm;vertical-align:bottom;background:#fff}
 .ss td.foot{background:#d9eaf7;color:#365f91;font-size:9pt}
 .cosel label{font-size:16px;padding:10px 22px}
+/* 嵌入總務中控台時（?embed=1）：選單由外層左側提供 */
+body.embed .hero{background:transparent;color:var(--ink);padding:12px 0 0}
+body.embed .bar h1,body.embed #tabs{display:none!important}
+body.embed .bar{justify-content:flex-end}
+body.embed .me{background:var(--soft)}body.embed .me small{color:var(--mute)}
+body.embed .ibtn{background:var(--soft);color:var(--ink)}body.embed .ibtn:hover{background:var(--line)}
+body.embed #finding{color:var(--green2);font-size:15px;margin:8px 0 0}
+body.embed main{padding-top:10px}
 </style>
 </head>
 <body>
@@ -444,6 +452,20 @@ tr.off td{color:#9a9a9a}
 
   var META = null, ME = null, TOKEN = null, IDT = null, IDEXP = 0, LINES = 8, VIEW = 'issue';
   var VIEWS = ['rec', 'issue', 'bulk', 'fix', 'pending', 'mine', 'stock', 'emp'], EMP = null;
+  /* 嵌入總務中控台：只在網址帶 ?embed=1 且放在框架裡時啟用；只和 Apps Script 的網頁（googleusercontent.com）互傳畫面切換訊息 */
+  var EMBED = /[?&]embed=1(&|$)/.test(location.search) && window.parent !== window;
+  if (EMBED) document.body.classList.add('embed');
+  function post(m) { if (!EMBED) return; m.src = 'uniform'; try { window.parent.postMessage(m, '*'); } catch (e) {} }
+  function postMe() { post(ME && IDT ? { type: 'login', name: ME.name, approve: !!(ME.approveTypes && ME.approveTypes.length) } : { type: 'logout' }); }
+  addEventListener('message', function (e) {
+    if (!EMBED || e.source !== window.parent) return;
+    var host = ''; try { host = new URL(e.origin).hostname; } catch (x) { return; }
+    if (!/(^|\.)googleusercontent\.com$/.test(host)) return;
+    var d = e.data || {}; if (d.src !== 'ssga') return;
+    if (d.type === 'go' && ME && IDT) go(d.v);
+    else if (d.type === 'refresh' && ME && IDT) $('refresh').click();
+    else if (d.type === 'hello') { postMe(); if (ME && IDT) post({ type: 'view', v: VIEW }); }
+  });
   var $ = function (id) { return document.getElementById(id); };
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function show(el, cls, text) { el.className = 'msg ' + cls; el.textContent = text; }
@@ -499,6 +521,7 @@ tr.off td{color:#9a9a9a}
     VIEWS.forEach(function (x) { $('v-' + x).className = 'hide'; });
     $('tabs').className = 'tabs hide'; $('meBox').hidden = true; $('v-signin').className = 'panel signin';
     $('finding').textContent = '請先登入。';
+    post({ type: 'logout' });
     if (msg) show($('smsg'), 'bad', msg);
     loadAccounts();
   }
@@ -526,6 +549,7 @@ tr.off td{color:#9a9a9a}
       var dl = $('basisList') || document.createElement('datalist'); dl.id = 'basisList'; dl.innerHTML = opts(META.bases); document.body.appendChild(dl);
       ['send', 'bkSend', 'fxSend', 'rSend'].forEach(function (b) { $(b).disabled = !ME.canSubmit; });
       if (!ME.canSubmit) show($('imsg'), 'warn', '您的帳號沒有送出權限，只能核准與查詢。');
+      postMe();
       go(location.hash.slice(1) || (ME.canSubmit ? 'rec' : 'pending'));
       counts(); fetchStock();
     }, function (r) { needLogin(r.msg); });
@@ -534,6 +558,7 @@ tr.off td{color:#9a9a9a}
     var nP = null, nM = null;
     function fin() {
       if (nP === null || nM === null) return;
+      post({ type: 'counts', pend: nP, mine: nM });
       var parts = [];
       if (ME.approveTypes.length) parts.push(nP ? '有 ' + nP + ' 件申請等您核准' : '沒有等您核准的申請');
       parts.push(nM ? '您有 ' + nM + ' 件申請還在處理中' : '您的申請都處理完了');
@@ -550,6 +575,7 @@ tr.off td{color:#9a9a9a}
     Array.prototype.forEach.call(document.querySelectorAll('.tab'), function (t) { t.setAttribute('aria-selected', t.getAttribute('data-v') === v); });
     VIEWS.forEach(function (x) { $('v-' + x).className = x === v ? '' : 'hide'; });
     if (location.hash.slice(1) !== v) history.replaceState(null, '', '#' + v);
+    post({ type: 'view', v: v });
     if (v === 'pending') loadPending(); if (v === 'mine') loadMine(); if (v === 'stock') loadStock(); if (v === 'emp') empInit();
   }
 
