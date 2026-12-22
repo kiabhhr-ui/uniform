@@ -339,9 +339,10 @@ tr.off td{color:#9a9a9a}
         <label><input type="radio" name="fx" value="覆核">覆核</label>
       </div>
       <div class="grid">
-        <label class="f">原交易編號<span class="row"><input id="fxRef" style="flex:1" placeholder="例如 TX20261218-00000009"><button class="btn ghost" id="fxLook" type="button">查詢</button></span></label>
+        <label class="f">原交易編號<span class="row"><input id="fxRef" style="flex:1" placeholder="例如 179 或 TX-179（只打流水號也可以）"><button class="btn ghost" id="fxLook" type="button">查詢</button></span></label>
         <label class="f"><span id="fxReasonLabel">原因</span><input id="fxReason"></label>
       </div>
+      <div class="f" style="margin-top:8px"><span class="sub">不知道交易編號？用員工找：</span><span class="row"><input id="fxEmp" list="fxEmpList" style="flex:1" placeholder="輸入員工編號或姓名"><button class="btn ghost" id="fxEmpGo" type="button">列出他的紀錄</button></span><datalist id="fxEmpList"></datalist><div id="fxEmpRes"></div></div>
       <div id="fxOrig"></div>
       <p id="fxHint" class="hint"></p>
       <div id="fxEdWrap" class="hide"><div class="scroll"><table class="ed"><thead><tr><th>日期</th><th>異動類型</th><th>員工</th><th>料號</th><th>數量</th><th>配發依據</th><th>庫存地點</th><th>調入地點</th><th>關聯單號</th><th>備註</th></tr></thead><tbody id="fxRows"></tbody></table></div>
@@ -655,9 +656,28 @@ tr.off td{color:#9a9a9a}
     return '<div class="tx"><b>' + esc(title) + '　' + esc(x.id || '') + '</b><br>' + esc(x.date) + '　' + esc(x.type) + '　' + esc(x.emp || '') + '　' + esc(x.sku) + ' ×' + esc(x.qty) + '　' + esc(x.loc || '') + (x.toLoc ? '→' + esc(x.toLoc) : '') +
       (x.basis ? '　依據：' + esc(x.basis) : '') + (x.check ? '<br>檢查：' + esc(x.check) : '') + (x.note ? '<br><span class="sub">' + esc(x.note) + '</span>' : '') + '</div>';
   }
+  function sid(id) { var m = /^([A-Z]{2})\d{8}-0*(\d+)$/.exec(String(id || '')); return m ? m[1] + '-' + m[2] : String(id || ''); }   // v0.16：交易編號短顯示（類型＋流水號）
+  function sidH(id) { return '<span class="code" title="' + esc(id) + '">' + esc(sid(id)) + '</span>'; }
+  function linesTbl(lines) {   // v0.16：我的紀錄可展開明細
+    if (!lines || !lines.length) return '';
+    return '<details style="margin-top:6px"><summary>展開明細（' + lines.length + ' 筆）</summary><div class="scroll"><table class="sl"><thead><tr><th>編號</th><th>日期</th><th>員工</th><th>類型</th><th>料號</th><th>品名</th><th class="n">數量</th><th>檢查</th><th></th></tr></thead><tbody>' +
+      lines.map(function (l) { var ok = String(l.check).indexOf('OK') === 0; return '<tr><td>' + sidH(l.id) + '</td><td>' + esc(l.date || '') + '</td><td>' + esc(l.emp) + '</td><td>' + esc(l.type) + '</td><td class="code">' + esc(l.sku) + '</td><td>' + esc(l.name) + '</td><td class="n">' + esc(l.qty) + '</td><td class="' + (ok ? 'locs' : 'bad') + '">' + esc(l.check) + '</td><td>' + (ok ? '<button class="linkbtn fixit" type="button" data-id="' + esc(l.id) + '">更正</button>' : '') + '</td></tr>'; }).join('') + '</tbody></table></div></details>';
+  }
+  function fxEmpFind() {
+    var q = $('fxEmp').value.trim(), list = META.allEmps || [], hit = list.indexOf(q) >= 0 ? [q] : list.filter(function (x) { return x.toLowerCase().indexOf(q.toLowerCase()) >= 0; });
+    if (!q) { $('fxEmpRes').innerHTML = '<div class="msg bad">請輸入員工編號或姓名</div>'; return; }
+    if (hit.length !== 1) { $('fxEmpRes').innerHTML = '<div class="msg bad">' + (hit.length ? '符合的員工有 ' + hit.length + ' 位，請從清單選一位' : '名單中沒有「' + esc(q) + '」') + '</div>'; return; }
+    $('fxEmp').value = hit[0]; $('fxEmpRes').innerHTML = '<p class="hint">讀取中…</p>';
+    call('emp', { emp: hit[0] }, function (r) {
+      if (!r.ok) { $('fxEmpRes').innerHTML = '<div class="msg bad">' + esc(r.msg) + '</div>'; return; }
+      var tx = (r.tx || []).slice().reverse().slice(0, 60);
+      $('fxEmpRes').innerHTML = tx.length ? '<div class="scroll" style="max-height:320px"><table class="sl"><thead><tr><th>編號</th><th>日期</th><th>類型</th><th>料號</th><th>品名</th><th class="n">數量</th><th>檢查</th><th></th></tr></thead><tbody>' +
+        tx.map(function (t) { return '<tr><td>' + sidH(t.id) + '</td><td>' + esc(t.date) + '</td><td>' + esc(txType(t)) + '</td><td class="code">' + esc(t.sku) + '</td><td>' + esc(t.name) + '</td><td class="n">' + esc(t.qty) + '</td><td>' + esc(t.check) + '</td><td><button class="linkbtn" type="button" data-pickfx="' + esc(t.id) + '">選這筆</button></td></tr>'; }).join('') + '</tbody></table></div>' : '<p class="hint">這位員工沒有任何紀錄。</p>';
+    }, function (r) { $('fxEmpRes').innerHTML = '<div class="msg bad">' + esc(r.msg) + '</div>'; });
+  }
   function fxLook() {
     $('fxOrig').innerHTML = '<p class="hint">查詢中…</p>';
-    call('lookup', { ref: $('fxRef').value.trim() }, function (r) { $('fxOrig').innerHTML = r.ok ? txBox(r.tx, '原交易') : '<div class="msg bad">' + esc(r.msg) + '</div>'; }, function (r) { $('fxOrig').innerHTML = '<div class="msg bad">' + esc(r.msg) + '</div>'; });
+    call('lookup', { ref: $('fxRef').value.trim() }, function (r) { if (r.ok && r.tx && r.tx.id) $('fxRef').value = r.tx.id; $('fxOrig').innerHTML = r.ok ? txBox(r.tx, '原交易') : '<div class="msg bad">' + esc(r.msg) + '</div>'; }, function (r) { $('fxOrig').innerHTML = '<div class="msg bad">' + esc(r.msg) + '</div>'; });
   }
   function fxSend() {
     var m = fxMode(), data = { ref: $('fxRef').value, reason: $('fxReason').value };
@@ -712,10 +732,10 @@ tr.off td{color:#9a9a9a}
       if (!r.ok) { $('mlist').innerHTML = '<div class="empty"><b>讀取失敗</b>' + esc(r.msg) + '</div>'; return; }
       var items = r.mine.reqs.map(function (x) {
         return '<article class="card">' + avatar(x.type) + '<div><span class="nm">' + esc(x.id) + '</span><span class="kind">' + esc(x.type) + '申請</span><div class="sub">' + esc(x.time) + (x.ref ? '　原交易 ' + esc(x.ref) : '') + (x.approver ? '　核准人 ' + esc(x.approver) : '') + '</div></div>' +
-          '<span class="badge ' + stBadge(x.status) + '">' + esc(x.status) + '</span><div class="body sub">' + esc(x.reason) + (x.txIds ? '<br>寫入：' + esc(x.txIds) : '') + (x.msg ? '<br>' + esc(x.msg) : '') + '</div></article>';
+          '<span class="badge ' + stBadge(x.status) + '">' + esc(x.status) + '</span><div class="body sub">' + esc(x.reason) + (x.txIds ? '<br>寫入：' + esc(x.txIds.split('～').map(sid).join('～')) : '') + (x.msg ? '<br>' + esc(x.msg) : '') + linesTbl(x.lines) + '</div></article>';
       }).concat(r.mine.log.map(function (x) {
-        return '<article class="card">' + avatar('發') + '<div><span class="nm">' + esc(x.ids || '（未寫入）') + '</span><span class="kind">發放</span><div class="sub">' + esc(x.time) + '　' + esc(x.n) + ' 筆</div></div>' +
-          '<span class="badge ' + stBadge(x.status) + '">' + esc(x.status) + '</span><div class="body sub">' + esc(x.note) + ((x.lines || []).length ? '<table class="sl"><tbody>' + x.lines.map(function (l) { return '<tr><td class="code">' + esc(l.id) + '</td><td>' + esc(l.emp) + '</td><td>' + esc(l.type) + '</td><td class="code">' + esc(l.sku) + '</td><td>' + esc(l.name) + '</td><td class="n">' + esc(l.qty) + '</td><td>' + esc(l.check) + '</td><td><button class="linkbtn fixit" type="button" data-id="' + esc(l.id) + '">更正</button></td></tr>'; }).join('') + '</tbody></table>' : '') + '</div></article>';
+        return '<article class="card">' + avatar('發') + '<div><span class="nm">' + esc(x.ids ? String(x.ids).split('～').map(sid).join('～') : '（未寫入）') + '</span><span class="kind">登記</span><div class="sub">' + esc(x.time) + '　' + esc(x.n) + ' 筆</div></div>' +
+          '<span class="badge ' + stBadge(x.status) + '">' + esc(x.status) + '</span><div class="body sub">' + esc(x.note) + linesTbl(x.lines) + '</div></article>';
       }));
       $('mlist').innerHTML = items.join('') || '<div class="empty"><b>還沒有紀錄</b>送出發放或申請後會出現在這裡。</div>';
     }, function (r) { $('mlist').innerHTML = '<div class="empty"><b>讀取失敗</b>' + esc(r.msg) + '</div>'; });
@@ -970,6 +990,7 @@ tr.off td{color:#9a9a9a}
     var r = document.querySelector('input[name=fx][value="更正"]'); r.checked = true; r.dispatchEvent(new Event('change', { bubbles: true }));
     $('fxRef').value = id; $('fxLook').click(); $('fxReason').focus();
   }
+  document.addEventListener('input', function (ev) { var t = ev.target; if (t.id === 'rEmp' && ((ROP === '退回' ? META.allEmps : META.emps) || []).indexOf(t.value.trim()) >= 0) rHeld(); });   // v0.16：從清單選員工時立即帶出持有
   document.addEventListener('change', function (ev) {
     var t = ev.target;
     if (t.name === 'rop') rSetup(true);
@@ -1150,7 +1171,7 @@ tr.off td{color:#9a9a9a}
       return '<div class="bat"><label><input type="checkbox" class="ebat" value="' + esc(b.key) + '"' + (okRows.length ? '' : ' disabled') + '>發放批次 ' + esc(batchNo(r0.date)) + '・' + esc(uniq(b.rows.map(function (t) { return t.type; })).join('、')) +
         ' <small>' + esc(uniq(b.rows.map(function (t) { return t.loc; })).join('、')) + (r0.handler ? '・經辦 ' + esc(r0.handler) : '') + '・' + b.rows.length + ' 筆</small></label>' +
         '<div class="scroll"><table class="sl"><thead><tr><th>交易編號</th><th>料號</th><th>品名</th><th class="n">數量</th><th>配發依據</th><th>檢查</th></tr></thead><tbody>' +
-        b.rows.map(function (t) { var ok = t.check.indexOf('OK') === 0; return '<tr><td class="code">' + esc(t.id) + (ok ? ' <button class="linkbtn fixit" type="button" data-id="' + esc(t.id) + '">更正</button>' : '') + '</td><td class="code">' + esc(t.sku) + '</td><td>' + esc(t.name) + '</td><td class="n q">' + esc(t.qty) + '</td><td>' + esc(t.basis) + '</td><td class="' + (ok ? 'locs' : 'bad') + '">' + esc(ok ? 'OK' : (t.check || '未生效')) + '</td></tr>'; }).join('') +
+        b.rows.map(function (t) { var ok = t.check.indexOf('OK') === 0; return '<tr><td>' + sidH(t.id) + (ok ? ' <button class="linkbtn fixit" type="button" data-id="' + esc(t.id) + '">更正</button>' : '') + '</td><td class="code">' + esc(t.sku) + '</td><td>' + esc(t.name) + '</td><td class="n q">' + esc(t.qty) + '</td><td>' + esc(t.basis) + '</td><td class="' + (ok ? 'locs' : 'bad') + '">' + esc(ok ? 'OK' : (t.check || '未生效')) + '</td></tr>'; }).join('') +
         '</tbody></table></div></div>';
     }).join('') : '<p class="sub">帳本中還沒有這位員工的交易。</p>';
     $('eOut').innerHTML = head +
@@ -1390,6 +1411,8 @@ tr.off td{color:#9a9a9a}
     else if (id === 'bkSend') bkSend();
     else if (id === 'bkClear') { bkInit(); $('bkmsg').className = 'msg'; }
     else if (id === 'fxLook') fxLook();
+    else if (id === 'fxEmpGo') { if (!$('fxEmpList').options.length) $('fxEmpList').innerHTML = (META.allEmps || []).map(function (x) { return '<option value="' + esc(x) + '">'; }).join(''); fxEmpFind(); }
+    else if (b.hasAttribute('data-pickfx')) { $('fxRef').value = b.getAttribute('data-pickfx'); fxLook(); $('fxRef').scrollIntoView({ block: 'center' }); $('fxReason').focus(); }
     else if (id === 'fxAdd') addRows($('fxRows'), 3, META.carryTypes, false);
     else if (id === 'fxSend') fxSend();
     else if (id === 'fxClear') { $('fxRef').value = ''; $('fxReason').value = ''; $('fxOrig').innerHTML = ''; $('fxmsg').className = 'msg'; fxSetup(); }
