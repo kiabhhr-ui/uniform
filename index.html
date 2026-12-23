@@ -764,7 +764,7 @@ th.stkh{text-align:center}
   function skuNm(k) { var f = ((META && META.skus) || []).filter(function (s) { return s.sku === k; })[0]; return f ? f.name : ''; }
   function skuMeta() {
     var m = {}; ((META && META.skus) || []).forEach(function (s) { m[s.sku] = { name: s.name }; });
-    if (STOCK && STOCK.rows) STOCK.rows.forEach(function (x) { var o = m[x.sku] || (m[x.sku] = { name: x.name }); o.cat = grpOf(x); o.ord = ordOf(x); if (x.issuable && x.qty) o.ok = (o.ok || 0) + x.qty; else if (o.ok == null) o.ok = 0; });
+    if (STOCK && STOCK.rows) STOCK.rows.forEach(function (x) { var o = m[x.sku] || (m[x.sku] = { name: x.name }); o.cat = grpOf(x); o.ord = ordOf(x); o.br = x.group; if (x.issuable && x.qty) o.ok = (o.ok || 0) + x.qty; else if (o.ok == null) o.ok = 0; });
     return m;
   }
   function skuSync(sel) { var b = sel._skb; if (!b) return; var o = sel.options[sel.selectedIndex], t = o ? o.text : ''; if (b.textContent !== t) b.textContent = t; if (b.title !== t) b.title = t; b.classList.toggle('ph', !sel.value); if (b.disabled !== sel.disabled) b.disabled = sel.disabled; }
@@ -783,21 +783,27 @@ th.stkh{text-align:center}
     var d = $('pkDlg');
     if (!d) {
       d = document.createElement('dialog'); d.id = 'pkDlg';
-      d.innerHTML = '<div class="pkHead"><b id="pkT" style="flex-basis:100%"></b><input id="pkQ" type="search" placeholder="打料號、品名、顏色或尺寸搜尋" autocomplete="off" aria-label="搜尋"><select id="pkC" aria-label="分類"></select><button type="button" class="btn ghost" id="pkX">關閉</button></div><div class="pkList" id="pkL"></div>';
+      d.innerHTML = '<div class="pkHead"><b id="pkT" style="flex-basis:100%"></b><input id="pkQ" type="search" placeholder="打料號、品名、顏色或尺寸搜尋" autocomplete="off" aria-label="搜尋"><select id="pkB" aria-label="品牌"></select><select id="pkC" aria-label="分類"></select><button type="button" class="btn ghost" id="pkClr" hidden>清除這格</button><button type="button" class="btn ghost" id="pkX">關閉</button></div><div class="pkList" id="pkL"></div>';
       document.body.appendChild(d);
       $('pkX').onclick = function () { d.close(); };
+      $('pkClr').onclick = function () { d.close(); PK.onPick(''); };
       d.addEventListener('click', function (ev) { if (ev.target === d) { d.close(); return; } var b = ev.target.closest('[data-pk]'); if (b) { var v = b.getAttribute('data-pk'); d.close(); PK.onPick(v); } });
-      $('pkQ').addEventListener('input', pkDraw); $('pkC').addEventListener('change', pkDraw);
+      $('pkQ').addEventListener('input', pkDraw); $('pkC').addEventListener('change', pkDraw); $('pkB').addEventListener('change', function () { pkCats(); pkDraw(); });
     }
     PK = cfg; $('pkT').textContent = cfg.title; $('pkQ').value = '';
-    var cats = []; cfg.items.forEach(function (i) { if (i.cat && cats.indexOf(i.cat) < 0) cats.push(i.cat); });
-    $('pkC').innerHTML = opts(cats, '全部分類'); $('pkC').hidden = cats.length < 2;
+    var brs = []; cfg.items.forEach(function (i) { if (i.br && brs.indexOf(i.br) < 0) brs.push(i.br); }); brs.sort();
+    var cb = cfg.value && cfg.items.filter(function (i) { return i.v === cfg.value; })[0];
+    $('pkB').innerHTML = opts(brs.map(function (b) { return b === 'KIA' ? 'Kia' : b; }), '全部品牌'); $('pkB').hidden = brs.length < 2; $('pkB').value = cb && cb.br ? (cb.br === 'KIA' ? 'Kia' : cb.br) : (PKBR && brs.length > 1 ? PKBR : '');
+    pkCats(); $('pkClr').hidden = !(cfg.clear && cfg.value);
     pkDraw(); if (!d.open) d.showModal(); setTimeout(function () { $('pkQ').focus(); }, 30);
   }
+  var PKBR = '';
+  function pkBr(i) { var b = $('pkB').value; return !b || (i.br === 'KIA' ? 'Kia' : i.br) === b; }
+  function pkCats() { var cats = [], cur = $('pkC').value; PK.items.forEach(function (i) { if (pkBr(i) && i.cat && cats.indexOf(i.cat) < 0) cats.push(i.cat); }); $('pkC').innerHTML = opts(cats, '全部分類'); $('pkC').hidden = cats.length < 2; if (cats.indexOf(cur) >= 0) $('pkC').value = cur; if (!$('pkB').hidden) PKBR = $('pkB').value; }
   function pkDraw() {
     var q = $('pkQ').value.trim().toLowerCase().split(/\s+/).filter(String), c = $('pkC').value, groups = {}, order = [], n = 0, shown = 0;
     PK.items.forEach(function (i) {
-      if (c && i.cat !== c) return;
+      if (c && i.cat !== c) return; if (!pkBr(i)) return;
       var hay = (i.v + ' ' + i.t + ' ' + i.cat + ' ' + i.prod).toLowerCase(); if (q.some(function (w) { return hay.indexOf(w) < 0; })) return;
       var g = groups[i.cat] || (groups[i.cat] = { prods: {}, po: [] }); if (order.indexOf(i.cat) < 0) order.push(i.cat);
       if (!g.prods[i.prod]) { g.prods[i.prod] = []; g.po.push(i.prod); } g.prods[i.prod].push(i); n++;
@@ -818,11 +824,11 @@ th.stkh{text-align:center}
     var items = Array.prototype.filter.call(sel.options, function (o) { return o.value; }).map(function (o) {
       var m = M[o.value] || {}, name = m.name || o.text.split('　').slice(1).join('　') || o.text, sp = splitName(name), sized = sp[1] && sp[1] !== '—';
       var held = (o.text.match(/（持有 (\d+)）/) || [])[1];
-      return { v: o.value, t: o.text, cat: m.cat || '', ord: m.ord == null ? 50 : m.ord, prod: sized ? sp[0].replace(/\s+_/g, '_') : name, lab: sized ? sizeCol(sp[1]) : o.value,
+      return { v: o.value, t: o.text, br: m.br || '', cat: m.cat || '', ord: m.ord == null ? 50 : m.ord, prod: sized ? sp[0].replace(/\s+_/g, '_') : name, lab: sized ? sizeCol(sp[1]) : o.value,
         sub: held ? '持有 ' + held : (m.ok != null ? '可發 ' + m.ok : ''), ok: held ? null : (m.ok == null ? null : m.ok) };
     });
     items.sort(function (a, b) { return (a.ord - b.ord) || a.cat.localeCompare(b.cat, 'zh-Hant') || a.prod.localeCompare(b.prod, 'zh-Hant') || (sizeKey(a.lab) - sizeKey(b.lab)); });
-    pkOpen({ title: (sel.getAttribute('aria-label') || '料號') + '：點尺寸選取', items: items, value: sel.value, onPick: function (v) { sel.value = v; skuSync(sel); sel.dispatchEvent(new Event('change', { bubbles: true })); sel.dispatchEvent(new Event('input', { bubbles: true })); } });
+    pkOpen({ title: (sel.getAttribute('aria-label') || '料號') + '：點尺寸選取', items: items, value: sel.value, clear: true, onPick: function (v) { sel.value = v; skuSync(sel); sel.dispatchEvent(new Event('change', { bubbles: true })); sel.dispatchEvent(new Event('input', { bubbles: true })); } });
   }
   function rEmpPick() {
     var act = META.emps || [], all = ROP === '退回' ? (META.allEmps || []) : act;
@@ -1280,24 +1286,74 @@ th.stkh{text-align:center}
   /* ---- v0.13：員工離職（需核准） ---- */
   function leaveUI(e) {
     var sub = ME && ME.canSubmit;
-    if (e.end) return '<div class="msg warn">已離職（' + esc(e.end) + '）。這位員工的領取紀錄、簽收單都保留在下面，照常可以查詢、列印。' + (sub ? '要收回制服，按「登記退回」（退回原因會帶入「離職退回」）。' : '') + '</div>' + (sub ? '<div class="row"><button class="btn ghost" id="eRet" type="button">登記退回</button></div>' : '');
+    if (e.end) return '<div class="msg warn">已離職（' + esc(e.end) + '）。這位員工的領取紀錄、簽收單都保留在下面，照常可以查詢、列印。</div>' + (sub ? '<div class="nbox" id="lHeldWrap"><h3>還沒繳回的制服</h3><div id="lHeld" class="sub">讀取中…</div><div class="row"><button class="btn" id="lRetOnly" type="button">登記繳回勾選的制服</button></div><div id="lmsg" class="msg"></div></div>' : '');
     if (!sub) return '';
     return '<div class="row" style="margin-top:8px"><button class="btn ghost" id="eLeave" type="button">辦理離職</button></div>' +
       '<div class="nbox" id="lBox" hidden><h3>辦理離職</h3><p class="sub">送出後建立「員工離職」申請，核准人核准後才寫入離職日並結束職務期間。領取紀錄全部保留，離職後仍可在這裡查詢。</p>' +
       '<div class="grid"><label class="f">離職日<input id="lDate" type="date"></label><label class="f">原因（選填）<input id="lWhy" autocomplete="off" maxlength="60"></label></div>' +
-      '<div class="row"><button class="btn" id="lSend" type="button">送出離職申請</button><button class="btn ghost" id="eRet2" type="button">直接登記繳回持有制服</button><button class="btn ghost" id="lCancel" type="button">取消</button></div><div id="lmsg" class="msg"></div></div>';
+      '<h3 style="margin-top:14px">一起繳回的制服</h3><div id="lHeld" class="sub">讀取中…</div>' +
+      '<div class="row"><button class="btn" id="lSend" type="button">送出離職申請</button><button class="btn ghost" id="lCancel" type="button">取消</button></div><div id="lmsg" class="msg"></div></div>';
   }
   function leaveBox(l) {
     return '<table class="ebox"><tr><th>員工</th><td>' + esc(l.id + ' ' + (l.name || '')) + '</td></tr><tr><th>離職日</th><td>' + esc(l.date) + '</td></tr>' + (l.reason ? '<tr><th>原因</th><td>' + esc(l.reason) + '</td></tr>' : '') + '</table><p class="sub">核准後：員工表寫入離職日、職務期間結束；帳本與領取紀錄不變。</p>';
   }
+  /* v0.19：離職時直接列出持有的制服，勾選、填數量和去向，跟離職申請一起送 */
+  var LHELD = null;
+  function lEmpVal() { var e = EMP.emp; return (META.allEmps || []).filter(function (x) { return x.split(/\s+/)[0] === e.id; })[0] || (e.id + ' ' + e.name); }
+  function lHeldLoad() {
+    var box = $('lHeld'); if (!box) return; LHELD = null; box.innerHTML = '讀取目前持有的制服…';
+    var v = lEmpVal();
+    call('held', { emp: v }, function (r) { if (!$('lHeld') || lEmpVal() !== v) return; LHELD = r.ok ? r.held : []; lHeldDraw(); }, function (r) { LHELD = []; $('lHeld').innerHTML = '<span class="bad">讀取持有資料失敗：' + esc(r.msg || '') + '</span>'; });
+  }
+  function lHeldDraw() {
+    var box = $('lHeld'); if (!box || !LHELD) return;
+    if (!LHELD.length) { box.innerHTML = '這位員工目前沒有持有制服，不用繳回。'; if ($('lRetOnly')) $('lRetOnly').disabled = true; return; }
+    var to = function () { return '<select data-lh="to" aria-label="去向">' + opts(['二手區', '總倉', '報廢區']) + '</select>'; };
+    box.innerHTML = '<p class="sub" style="margin:4px 0 8px">勾選要繳回的制服。去向：舊了但能穿放「二手區」，還能當新品發的放「總倉」，不能用的放「報廢區」。沒交回的不要勾。</p>' +
+      '<div class="scroll"><table class="lines"><thead><tr><th style="width:44px">繳回</th><th>料號／品名</th><th class="n">持有</th><th>繳回數量</th><th>去向</th></tr></thead><tbody>' +
+      LHELD.map(function (h, i) { return '<tr data-lhi="' + i + '"><td><input type="checkbox" data-lh="pick" checked aria-label="繳回 ' + esc(h.name) + '"></td><td><span class="code">' + esc(h.sku) + '</span> ' + esc(h.name) + '</td><td class="n">' + h.qty + '</td><td><input data-lh="qty" type="number" min="1" max="' + h.qty + '" step="1" value="' + h.qty + '" aria-label="繳回數量" style="width:80px"></td><td>' + to() + '</td></tr>'; }).join('') +
+      '</tbody></table></div><div class="row" style="margin-top:6px"><button class="btn ghost" type="button" id="lAllOn">全部勾選</button><button class="btn ghost" type="button" id="lAllOff">全部不勾</button></div>';
+    if ($('lRetOnly')) $('lRetOnly').disabled = false;
+  }
+  function lHeldLines() {
+    var out = [], bad = [];
+    Array.prototype.forEach.call(document.querySelectorAll('#lHeld tr[data-lhi]'), function (tr) {
+      if (!tr.querySelector('[data-lh=pick]').checked) return;
+      var h = LHELD[+tr.getAttribute('data-lhi')], q = Number(tr.querySelector('[data-lh=qty]').value);
+      if (!(q > 0) || Math.floor(q) !== q || q > h.qty) bad.push(h.sku + ' 數量要是 1～' + h.qty);
+      out.push({ sku: h.sku, qty: q, to: tr.querySelector('[data-lh=to]').value });
+    });
+    return { lines: out, bad: bad };
+  }
+  function lReturn(date, prefix, after) {
+    var L = lHeldLines(); if (L.bad.length) { show($('lmsg'), 'bad', (prefix ? prefix + '\n' : '') + '繳回沒有送出：\n' + L.bad.join('\n')); if (after) after(false); return; }
+    if (!L.lines.length) { if (after) after(true, ''); return; }
+    var tok = 'W-' + ((window.crypto && crypto.randomUUID) ? crypto.randomUUID() : Date.now().toString(36) + Math.random().toString(36).slice(2, 10));
+    call('record', { token: tok, op: '退回', emp: lEmpVal(), basis: '離職退回', date: date, note: '離職繳回', org: '', lines: L.lines }, function (r) {
+      var ok = r.ok || r.dup, n = L.lines.reduce(function (s, x) { return s + x.qty; }, 0);
+      if (after) after(ok, ok ? '已登記繳回 ' + L.lines.length + ' 項共 ' + n + ' 件（' + (r.ids || '') + '）' : '繳回登記失敗：' + r.msg);
+    }, function (r) { if (after) after(false, '繳回登記失敗：' + r.msg); });
+  }
   function leaveSend() {
     var d = $('lDate').value; if (!d) { show($('lmsg'), 'bad', '請選離職日'); return; }
+    var L = lHeldLines(); if (L.bad.length) { show($('lmsg'), 'bad', '未送出：\n' + L.bad.join('\n')); return; }
+    if (LHELD === null) { show($('lmsg'), 'warn', '還在讀取持有的制服，請稍等再按一次。'); return; }
     $('lSend').disabled = true; show($('lmsg'), 'warn', '送出中…');
     call('leave', { emp: EMP.emp.id, date: d, reason: $('lWhy').value.trim() }, function (r) {
-      $('lSend').disabled = !!r.ok;
-      show($('lmsg'), r.ok ? 'ok' : 'bad', r.ok ? r.msg + '\n核准後才會生效；在那之前仍是在職。' : r.msg);
-      if (r.ok) counts();
+      if (!r.ok) { $('lSend').disabled = false; show($('lmsg'), 'bad', r.msg); return; }
+      var m1 = r.msg + '\n離職申請核准後才會生效；在那之前仍是在職。';
+      lReturn(d, m1, function (ok, m2) {
+        show($('lmsg'), ok ? 'ok' : 'bad', m1 + (m2 ? '\n' + m2 : '') + (ok ? '' : '\n離職申請已經送出；繳回請修正後按下面的「登記繳回」重送。'));
+        if (!ok) { $('lSend').disabled = true; lRetBtn(); } else lHeldLoad();
+        counts();
+      });
     }, function (r) { $('lSend').disabled = false; show($('lmsg'), 'bad', r.msg); });
+  }
+  function lRetBtn() { if ($('lRetOnly')) return; var b = document.createElement('button'); b.className = 'btn'; b.type = 'button'; b.id = 'lRetOnly'; b.textContent = '登記繳回勾選的制服'; $('lSend').parentNode.insertBefore(b, $('lSend').nextSibling); }
+  function lRetOnly() {
+    var L = lHeldLines(); if (!L.lines.length && !L.bad.length) { show($('lmsg'), 'bad', '沒有勾選要繳回的制服'); return; }
+    $('lRetOnly').disabled = true; show($('lmsg'), 'warn', '送出中…');
+    lReturn(($('lDate') && $('lDate').value) || META.today, '', function (ok, m) { $('lRetOnly').disabled = false; show($('lmsg'), ok ? 'ok' : 'bad', m); if (ok) { lHeldLoad(); counts(); } });
   }
   function goReturn() {
     var e = EMP.emp, v = (META.allEmps || []).filter(function (x) { return x.split(/\s+/)[0] === e.id; })[0] || (e.id + ' ' + e.name);
@@ -1425,6 +1481,7 @@ th.stkh{text-align:center}
       '<div class="panel esec"><h3>應發／已發</h3>' + tbl + '</div>' +
       '<div class="panel esec"><div class="ebar"><h3>領取紀錄（' + EMP.tx.length + ' 筆）</h3><button class="btn" id="ePrint" type="button">列印勾選的簽收單</button></div>' +
       '<p class="sub">同日同員工的異動合併為一個發放批次（與舊試算表相同）。勾選要列印的批次後按「列印」；檢查未通過的交易不會印在簽收單上。</p>' + list + '</div>';
+    if (EMP.emp.end && $('lHeld')) lHeldLoad();
   }
   function signSheet(b) {
     var RET = ['離職退回', '調職繳回', '尺寸更換－退回', '歷史退回'];
@@ -1621,7 +1678,7 @@ th.stkh{text-align:center}
     if (b.id === 'eGo') loadEmp(); else if (b.id === 'ePrint') printSheets(); else if (b.id === 'sPrint') printStock(); else if (b.id === 'sCsv') xlsxStock();
     else if (b.id === 'rSend') rSend(); else if (b.id === 'rMore') rAddRows(4); else if (b.id === 'rReset') { rSetup(); $('rNote').value = ''; } else if (b.id === 'rPrint') rPrint(b);
     else if (b.id === 'advBtn') document.body.classList.toggle('showadv'); else if (b.classList.contains('fixit')) openFix(b.getAttribute('data-id'));
-    else if (b.id === 'eLeave') { $('lBox').hidden = false; $('lDate').value = META.today; } else if (b.id === 'lCancel') $('lBox').hidden = true; else if (b.id === 'lSend') leaveSend(); else if (b.id === 'eRet') goReturn();
+    else if (b.id === 'eLeave') { $('lBox').hidden = false; $('lDate').value = META.today; lHeldLoad(); } else if (b.id === 'lRetOnly') lRetOnly(); else if (b.id === 'lAllOn' || b.id === 'lAllOff') Array.prototype.forEach.call(document.querySelectorAll('#lHeld [data-lh=pick]'), function (c) { c.checked = b.id === 'lAllOn'; }); else if (b.id === 'lCancel') $('lBox').hidden = true; else if (b.id === 'lSend') leaveSend(); else if (b.id === 'eRet') goReturn();
     else if (b.classList.contains('iset')) itemOpen(b); else if (b.id === 'iSave') itemSave(); else if (b.id === 'iCancel') $('iBox').hidden = true;
     else if (b.id === 'eNew') newEmpOpen(); else if (b.id === 'nSend') newEmpSend(); else if (b.id === 'nCancel') { $('nBox').hidden = true; }
   });
