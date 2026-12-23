@@ -414,7 +414,7 @@ th.stkh{text-align:center}
   <section id="v-stock" class="hide">
     <div class="head"><div><h2>庫存</h2><p>數量來自試算表「庫存」表的公式，只計入檢查通過的交易。這裡只能查看，不能修改。</p></div><p class="sub" id="sAsOf"></p></div>
     <div class="segrow"><div class="seg cosel" role="radiogroup" aria-label="公司"><label><input type="radio" name="sco" value="KIA" checked>Kia</label><label><input type="radio" name="sco" value="SS">SS</label></div>
-    <div class="seg" role="radiogroup" aria-label="顯示方式"><label><input type="radio" name="sview" value="list" checked>料號清單</label><label><input type="radio" name="sview" value="mx">尺寸對照表</label></div></div>
+    <div class="seg" role="radiogroup" aria-label="顯示方式"><label><input type="radio" name="sview" value="list" checked>料號清單</label><label><input type="radio" name="sview" value="audit">線上盤點</label><label><input type="radio" name="sview" value="mx">尺寸對照表</label></div></div>
     <div class="stockbar">
       <label class="f">搜尋料號或品名<input id="sQ" type="search" placeholder="料號或品名，例如 POLO、JK" autocomplete="off"></label>
       <label class="f">地點<select id="sLoc"></select></label>
@@ -852,6 +852,76 @@ th.stkh{text-align:center}
     if (t.id === 'rEmpPk') { rEmpPick(); return; }
     if (t.id === 'eRet2') { goReturn(); return; }
   });
+  /* ---- v0.18：制服線上盤點——逐項按「相符」或「有差異」，差異送補登申請（盤盈＝盤點調整，盤虧＝調撥到報廢區） ---- */
+  function audKey() { return 'uaud|' + stockCo() + '|' + ($('sLoc').value || '總倉'); }
+  function audGet() { try { return JSON.parse(localStorage.getItem(audKey()) || '{}'); } catch (e) { return {}; } }
+  function audPut(o) { try { localStorage.setItem(audKey(), JSON.stringify(o)); } catch (e) {} }
+  function audAll() { var co = stockCo(), loc = $('sLoc').value || '總倉'; return STOCK.rows.filter(function (x) { return x.group === co && x.loc === loc; }); }
+  function audRows() {
+    var q = $('sQ').value.trim().toLowerCase(), cat = $('sCat').value, only = $('sOnly').checked;
+    var nm = function (x) { return splitName(x.name); };
+    return audAll().filter(function (x) { return (!cat || grpOf(x) === cat) && (!q || (x.sku + ' ' + x.name).toLowerCase().indexOf(q) >= 0) && (!only || (x.qty || 0) !== 0); })
+      .sort(function (a, b) { return (ordOf(a) - ordOf(b)) || grpOf(a).localeCompare(grpOf(b), 'zh-Hant') || nm(a)[0].localeCompare(nm(b)[0], 'zh-Hant') || (sizeKey(sizeCol(nm(a)[1])) - sizeKey(sizeCol(nm(b)[1]))); });
+  }
+  function audIsDiff(a, x) { return !!(a && a.d && a.n !== (x.qty || 0)); }
+  function renderAudit() {
+    if (!$('sLoc').value && Array.prototype.some.call($('sLoc').options, function (o) { return o.value === '總倉'; })) $('sLoc').value = '總倉';
+    var loc = $('sLoc').value || '總倉', A = audGet(), L = audRows(), done = L.filter(function (x) { return A[x.sku]; }), diff = audAll().filter(function (x) { return audIsDiff(A[x.sku], x); });
+    $('sMiss').innerHTML = '';
+    $('sKpi').innerHTML = kpi(L.length, loc + ' 要盤的料號') + kpi(done.length, '已盤') + kpi(done.filter(function (x) { return !audIsDiff(A[x.sku], x); }).length, '相符') + kpi(diff.length, '有差異', diff.length > 0);
+    var can = ME && ME.canSubmit;
+    var head = '<div class="panel" style="margin-bottom:12px"><b>線上盤點：' + esc(stockCo() === 'KIA' ? 'Kia' : 'SS') + '・' + esc(loc) + '</b><p class="sub" style="margin:4px 0 10px">逐項按「相符」，數量不對就按「有差異」填實點數量。進度會存在這台裝置，可以分次盤。按「送出差異」會建立補登申請，核准後才更新庫存：多出來的記「盤點調整」，短少的記「調撥」到報廢區。</p>' +
+      '<div class="row"><button class="btn" id="audSend" type="button"' + (diff.length && can ? '' : ' disabled') + '>送出差異（' + diff.length + ' 筆）</button><button class="btn ghost" id="audAllOk" type="button">畫面上未盤的全部標相符</button><button class="btn ghost" id="audClear" type="button">清除這次盤點</button></div><div id="audMsg" class="msg"></div></div>';
+    if (!L.length) { $('slist').innerHTML = head + '<div class="empty"><b>這個地點沒有符合的料號</b>可以取消「只看有庫存」或清除搜尋。</div>'; return; }
+    var groups = {}, order = []; L.forEach(function (x) { var g = grpOf(x); if (!groups[g]) { groups[g] = []; order.push(g); } groups[g].push(x); });
+    $('slist').innerHTML = head + '<div class="scards">' + order.map(function (g) {
+      return '<section class="panel"><div class="shead"><h3>' + itemH(stockCo(), g) + '</h3><span class="sub">' + groups[g].filter(function (x) { return A[x.sku]; }).length + ' / ' + groups[g].length + ' 已盤</span></div><div class="scroll"><table class="sl"><thead><tr><th>料號</th><th>品名</th><th class="n">帳上</th><th>盤點</th></tr></thead><tbody>' +
+        groups[g].map(function (x) {
+          var a = A[x.sku], bq = x.qty || 0, d = audIsDiff(a, x);
+          return '<tr' + (a && !a.d ? ' style="background:var(--okbg)"' : a && a.d ? ' style="background:var(--amberbg)"' : '') + '><td class="code">' + esc(x.sku) + '</td><td>' + esc(x.name) + '</td><td class="n q">' + bq + '</td><td style="white-space:nowrap">' +
+            '<button type="button" class="btn' + (a && !a.d ? '' : ' ghost') + '" data-audok="' + esc(x.sku) + '" style="min-height:38px;padding:0 12px">相符</button> ' +
+            '<button type="button" class="btn' + (a && a.d ? ' sure' : ' ghost') + '" data-auddf="' + esc(x.sku) + '" style="min-height:38px;padding:0 12px">有差異</button>' +
+            (a && a.d ? ' <label style="display:inline-flex;gap:4px;align-items:center;font-size:13px">實點<input type="number" min="0" step="1" data-audn="' + esc(x.sku) + '" value="' + a.n + '" style="width:80px;min-height:38px;padding:4px 8px" aria-label="' + esc(x.sku) + ' 實點數量"></label>' +
+              (d ? ' <b style="color:var(--amber);font-size:13px">' + (a.n > bq ? '多 ' + (a.n - bq) : '少 ' + (bq - a.n)) + '</b>' : ' <span class="sub">請填實點數量</span>') : '') +
+            '</td></tr>';
+        }).join('') + '</tbody></table></div></section>';
+    }).join('') + '</div>';
+  }
+  function audSend() {
+    var co = stockCo(), loc = $('sLoc').value || '總倉', A = audGet(), date = (META && META.today) || new Date().toISOString().slice(0, 10), lines = [], bad = [];
+    audAll().forEach(function (x) {
+      var a = A[x.sku], bq = x.qty || 0; if (!audIsDiff(a, x)) return;
+      var base = { date: date, emp: '', sku: x.sku, basis: '', loc: loc, ref: '', note: '線上盤點：帳上 ' + bq + '、實點 ' + a.n };
+      if (a.n > bq) lines.push(Object.assign({ type: '盤點調整', qty: String(a.n - bq), toLoc: '' }, base));
+      else if (loc === '報廢區') bad.push(x.sku);
+      else lines.push(Object.assign({ type: '調撥', qty: String(bq - a.n), toLoc: '報廢區' }, base, { note: base.note + '（盤虧，移到報廢區）' }));
+    });
+    if (bad.length) { show($('audMsg'), 'bad', '報廢區的短少不能用調撥處理，請改用「補登」手動登記：' + bad.join('、')); return; }
+    if (!lines.length) return;
+    var chunks = []; for (var i = 0; i < lines.length; i += 50) chunks.push(lines.slice(i, i + 50));
+    var reason = '線上盤點 ' + date + '（' + (co === 'KIA' ? 'Kia' : 'SS') + '・' + loc + '）共 ' + lines.length + ' 筆差異', k = 0, msgs = [];
+    $('audSend').disabled = true; show($('audMsg'), 'warn', '送出中…');
+    (function next() {
+      if (k >= chunks.length) { audPut({}); renderStock(); show($('audMsg'), 'ok', msgs.join('\n') + '\n這次的盤點進度已清除；核准後庫存才會更新。'); toast('已送出盤點差異'); counts(); return; }
+      call('backfill', { reason: reason + (chunks.length > 1 ? '（第 ' + (k + 1) + '／' + chunks.length + ' 批）' : ''), lines: chunks[k] }, function (r) {
+        if (!r.ok) { $('audSend').disabled = false; show($('audMsg'), 'bad', (msgs.length ? msgs.join('\n') + '\n' : '') + r.msg); return; }
+        msgs.push(r.msg); k++; next();
+      }, function (r) { $('audSend').disabled = false; show($('audMsg'), 'bad', r.msg); });
+    })();
+  }
+  document.addEventListener('click', function (ev) {
+    var t = ev.target; if (!t || !t.closest || !STOCK) return;
+    var ok = t.closest('[data-audok]'), df = t.closest('[data-auddf]'), A;
+    if (ok) { A = audGet(); var x = audAll().filter(function (r) { return r.sku === ok.getAttribute('data-audok'); })[0]; A[x.sku] = { n: x.qty || 0 }; audPut(A); renderAudit(); return; }
+    if (df) { A = audGet(); var y = audAll().filter(function (r) { return r.sku === df.getAttribute('data-auddf'); })[0]; A[y.sku] = { n: A[y.sku] ? A[y.sku].n : (y.qty || 0), d: 1 }; audPut(A); renderAudit(); var inp = document.querySelector('[data-audn="' + y.sku + '"]'); if (inp) { inp.focus(); inp.select(); } return; }
+    if (t.id === 'audAllOk') { A = audGet(); audRows().forEach(function (r) { if (!A[r.sku]) A[r.sku] = { n: r.qty || 0 }; }); audPut(A); renderAudit(); return; }
+    if (t.id === 'audClear') { if (confirm('確定清除這個地點目前的盤點進度？')) { audPut({}); renderAudit(); } return; }
+    if (t.id === 'audSend') { audSend(); return; }
+  });
+  document.addEventListener('change', function (ev) {
+    var t = ev.target; if (!t || !t.hasAttribute || !t.hasAttribute('data-audn')) return;
+    var A = audGet(), k = t.getAttribute('data-audn'), n = Math.floor(Number(t.value)); if (!(n >= 0)) return; A[k] = { n: n, d: 1 }; audPut(A); renderAudit();
+  });
   function linesTable(L) {
     return '<div class="scroll"><table class="mini" style="min-width:720px"><thead><tr><th>日期</th><th>類型</th><th>員工</th><th>料號</th><th>數量</th><th>地點</th><th>依據／單號</th><th>備註</th></tr></thead><tbody>' +
       L.map(function (x) { return '<tr><td>' + esc(x.date) + '</td><td>' + esc(tl(x.type)) + '</td><td>' + esc(x.emp) + '</td><td><span class="code">' + esc(x.sku) + '</span>' + (skuNm(x.sku) ? '<div class="sub">' + esc(skuNm(x.sku)) + '</div>' : '') + '</td><td>' + esc(x.qty) + '</td><td>' + esc(x.loc) + (x.toLoc ? '→' + esc(x.toLoc) : '') + '</td><td>' + esc([x.basis, x.ref].filter(String).join('／')) + '</td><td>' + esc(x.note) + '</td></tr>'; }).join('') + '</tbody></table></div>';
@@ -971,6 +1041,7 @@ th.stkh{text-align:center}
   function kpi(n, label, warn) { return '<div class="kpi' + (warn ? ' warn' : '') + '"><b>' + esc(n) + '</b><span>' + esc(label) + '</span></div>'; }
   function renderStock() {
     if (!STOCK) return;
+    if (stockView() === 'audit') { renderAudit(); return; }
     var co = stockCo(), q = $('sQ').value.trim().toLowerCase(), loc = $('sLoc').value, cat = $('sCat').value, only = $('sOnly').checked, sk = {};
     STOCK.rows.forEach(function (x) {
       if (x.group !== co || (loc && x.loc !== loc) || (cat && grpOf(x) !== cat)) return;
