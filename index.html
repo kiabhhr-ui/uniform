@@ -272,6 +272,20 @@ body.embed .tx{border-radius:8px}body.embed .msg{border-radius:8px}
 .lines td,.rl td{vertical-align:middle}
 .stk,.stk.low{text-align:center;vertical-align:middle;padding-top:4px;white-space:nowrap}
 th.stkh{text-align:center}
+/* 離職繳回清單：手機改成一件一格 */
+.lh{max-width:880px}.lh td{padding:8px 6px;vertical-align:middle;border-top:1px solid var(--line);color:var(--ink);font-size:14px}
+.lh .n{text-align:center;white-space:nowrap}.lh td.n{font-size:16px;font-weight:700}
+.lh .code{display:block;font-size:13px;color:var(--mute);white-space:nowrap}
+.lh .lhc{display:flex;align-items:center;justify-content:center;width:44px;height:44px;cursor:pointer}
+.lh input[type=checkbox]{width:22px;height:22px;min-height:0;padding:0;margin:0;accent-color:var(--green2)}
+.lh input[type=number],.lh select{width:100%;min-height:44px;font-size:15px;padding:6px 8px}
+.lh .w1{width:56px}.lh .w3{width:64px}.lh .w4{width:104px}.lh .w5{width:140px}
+.lhbtn{margin:10px 0 16px}
+@media(max-width:640px){.lh,.lh tbody{display:block}.lh thead{display:none}
+.lh tr{display:grid;grid-template-columns:44px 56px minmax(0,1fr) minmax(0,1.3fr);gap:6px 8px;padding:12px 0;border-top:1px solid var(--line)}
+.lh td{display:block;border:0;padding:0}.lh td:nth-child(2){grid-column:2/5;align-self:center;overflow-wrap:anywhere}
+.lh td:nth-child(3){grid-column:2}.lh td.n{line-height:44px}
+.lh td[data-l]::before{content:attr(data-l);display:block;font-size:13px;font-weight:400;line-height:1.5;color:var(--mute);text-align:start}.lh td.n::before{text-align:center}}
 </style>
 </head>
 <body>
@@ -1310,9 +1324,9 @@ th.stkh{text-align:center}
     if (!LHELD.length) { box.innerHTML = '這位員工目前沒有持有制服，不用繳回。'; if ($('lRetOnly')) $('lRetOnly').disabled = true; return; }
     var to = function () { return '<select data-lh="to" aria-label="去向">' + opts(['二手區', '總倉', '報廢區']) + '</select>'; };
     box.innerHTML = '<p class="sub" style="margin:4px 0 8px">勾選要繳回的制服。去向：舊了但能穿放「二手區」，還能當新品發的放「總倉」，不能用的放「報廢區」。沒交回的不要勾。</p>' +
-      '<div class="scroll"><table class="lines"><thead><tr><th style="width:44px">繳回</th><th>料號／品名</th><th class="n">持有</th><th>繳回數量</th><th>去向</th></tr></thead><tbody>' +
-      LHELD.map(function (h, i) { return '<tr data-lhi="' + i + '"><td><input type="checkbox" data-lh="pick" checked aria-label="繳回 ' + esc(h.name) + '"></td><td><span class="code">' + esc(h.sku) + '</span> ' + esc(h.name) + '</td><td class="n">' + h.qty + '</td><td><input data-lh="qty" type="number" min="1" max="' + h.qty + '" step="1" value="' + h.qty + '" aria-label="繳回數量" style="width:80px"></td><td>' + to() + '</td></tr>'; }).join('') +
-      '</tbody></table></div><div class="row" style="margin-top:6px"><button class="btn ghost" type="button" id="lAllOn">全部勾選</button><button class="btn ghost" type="button" id="lAllOff">全部不勾</button></div>';
+      '<div class="scroll"><table class="lh"><thead><tr><th class="w1">繳回</th><th>料號／品名</th><th class="n w3">持有</th><th class="w4">繳回數量</th><th class="w5">去向</th></tr></thead><tbody>' +
+      LHELD.map(function (h, i) { return '<tr data-lhi="' + i + '"><td><label class="lhc"><input type="checkbox" data-lh="pick" checked aria-label="繳回 ' + esc(h.name) + '"></label></td><td><span class="code">' + esc(h.sku) + '</span>' + esc(h.name) + '</td><td class="n" data-l="持有">' + h.qty + '</td><td data-l="繳回數量"><input data-lh="qty" type="number" min="1" max="' + h.qty + '" step="1" value="' + h.qty + '" aria-label="繳回數量"></td><td data-l="去向">' + to() + '</td></tr>'; }).join('') +
+      '</tbody></table></div><div class="row lhbtn"><button class="btn ghost" type="button" id="lAllOn">全部勾選</button><button class="btn ghost" type="button" id="lAllOff">全部不勾</button></div>';
     if ($('lRetOnly')) $('lRetOnly').disabled = false;
   }
   function lHeldLines() {
