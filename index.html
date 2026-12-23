@@ -249,6 +249,29 @@ body.embed .lines td input,body.embed .lines td select,body.embed .ed td input,b
 body.embed .btn{min-height:44px;border-radius:8px;font-size:14px;padding:0 16px;color:light-dark(#fff,#0B1B1B)}body.embed .btn.ghost{background:var(--panel);color:var(--ink);border:1px solid var(--line)}body.embed .btn.red{color:#fff}
 body.embed .seg{border-radius:10px}body.embed .seg label{border-radius:7px}
 body.embed .tx{border-radius:8px}body.embed .msg{border-radius:8px}
+.skuHid{display:none!important}
+.skuBtn{width:100%;min-height:40px;border:1px solid var(--line);border-radius:10px;background:var(--bg);padding:6px 28px 6px 8px;font-size:15px;text-align:start;cursor:pointer;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;position:relative;color:var(--ink)}
+.skuBtn::after{content:'⌕';position:absolute;right:9px;top:50%;transform:translateY(-50%);color:var(--mute)}
+.skuBtn.ph{color:var(--mute)}.skuBtn:disabled{opacity:.6;cursor:default}
+#pkDlg{border:0;border-radius:16px;padding:0;width:min(760px,calc(100vw - 20px));max-height:calc(100vh - 30px);background:var(--panel);color:var(--ink);box-shadow:0 10px 40px #0005}
+#pkDlg::backdrop{background:#0006}
+.pkHead{display:flex;gap:8px;align-items:center;padding:12px 14px;border-bottom:1px solid var(--line);flex-wrap:wrap}
+.pkHead input{flex:1 1 200px}.pkHead select{flex:0 1 220px}
+.pkList{overflow:auto;max-height:calc(100vh - 190px);padding:4px 14px 14px}
+.pkCat{font-size:13px;font-weight:700;color:var(--green2);margin:12px 0 2px;position:sticky;top:0;background:var(--panel);padding:6px 0;z-index:1}
+.pkCat small{font-weight:500;color:var(--mute)}
+.pkRow{display:flex;gap:6px 12px;align-items:center;flex-wrap:wrap;padding:8px 0;border-bottom:1px solid var(--line)}
+.pkName{flex:1 1 220px;font-size:14px}
+.pkSz{display:flex;gap:6px;flex-wrap:wrap}
+.pkSz button{min-width:54px;min-height:42px;border:1px solid var(--line);border-radius:10px;background:var(--bg);cursor:pointer;font-size:14px;padding:3px 8px;line-height:1.25;color:var(--ink)}
+.pkSz button small{display:block;font-size:10px;color:var(--mute)}
+.pkSz button.on{border-color:var(--green2);background:var(--okbg)}
+.pkSz button.zero small{color:var(--red)}
+.pkSz button:hover{border-color:var(--green2)}
+.rl input[type=checkbox],.lines input[type=checkbox]{width:22px;height:22px;min-height:0;padding:0;margin:0 auto;display:block;accent-color:var(--green2)}
+.lines td,.rl td{vertical-align:middle}
+.stk,.stk.low{text-align:center;vertical-align:middle;padding-top:4px;white-space:nowrap}
+th.stkh{text-align:center}
 </style>
 </head>
 <body>
@@ -294,9 +317,9 @@ body.embed .tx{border-radius:8px}body.embed .msg{border-radius:8px}
     <div class="head"><div><h2>登記</h2><p>領用、退回、換尺寸、入庫都在這裡登記。7 天內的登記送出後直接寫入；更早的日期請用「進階 → 補登」（需核准）。</p></div></div>
     <div class="panel">
       <div class="seg" role="radiogroup" aria-label="作業"><label><input type="radio" name="rop" value="領用" checked>領用</label><label><input type="radio" name="rop" value="退回">退回</label><label><input type="radio" name="rop" value="換尺寸">換尺寸</label><label><input type="radio" name="rop" value="入庫">入庫</label></div>
-      <p id="rHint" class="sub"></p>
+      <p id="rHint" class="sub"></p><div id="rHeldBox"></div>
       <div class="grid">
-        <label class="f" id="rEmpF">員工<input id="rEmp" list="rEmpList" autocomplete="off" placeholder="輸入編號或姓名，從清單選"></label>
+        <label class="f" id="rEmpF">員工<span style="display:flex;gap:6px"><input id="rEmp" list="rEmpList" autocomplete="off" placeholder="輸入編號或姓名，從清單選" style="flex:1"><button type="button" class="btn ghost" id="rEmpPk" style="min-height:44px;padding:0 12px">名單</button></span></label>
         <label class="f" id="rBasisF"><span id="rBasisL">配發依據</span><select id="rBasis"></select></label>
         <label class="f" id="rOrgF" hidden>下單單位<select id="rOrg"></select></label>
         <label class="f">日期<input id="rDate" type="date"></label>
@@ -322,7 +345,7 @@ body.embed .tx{border-radius:8px}body.embed .msg{border-radius:8px}
         <label class="f">發放日期<input id="date" type="date"></label>
         <label class="f">經辦<input id="handler" disabled></label>
       </div>
-      <table class="lines"><thead><tr><th>料號</th><th>數量</th><th>地點</th><th>現有庫存</th></tr></thead><tbody id="lines"></tbody></table>
+      <table class="lines"><thead><tr><th>料號</th><th>數量</th><th>地點</th><th class="stkh">現有庫存</th></tr></thead><tbody id="lines"></tbody></table>
       <div id="imsg" class="msg"></div>
       <div class="row" style="margin-top:12px"><button id="send" class="btn" type="button">送出</button><button id="reset" class="btn ghost" type="button">清空重填</button></div>
       <p class="hint">若顯示連線失敗，可以直接再按一次「送出」，系統會辨識是同一張，不會重複寫入。</p>
@@ -700,7 +723,7 @@ body.embed .tx{border-radius:8px}body.embed .msg{border-radius:8px}
     $('fxHint').textContent = { '作廢': '作廢會新增一筆「沖銷」把原交易抵銷，原交易不會被刪除。', '更正': '更正＝沖銷原交易＋重登正確內容。下面只要填「要改的欄位」，空白欄位沿用原交易。', '前期更正': '已封存年度的交易不能直接沖銷，請用「結轉」類型填正負調整（例如少算 1 件填 1，多算 1 件填 -1）。原交易編號填該年度的結轉編號（CF 開頭）。', '覆核': '原交易的檢查欄必須是「待覆核」。核准後新增一筆「覆核生效」，原交易才會計入。' }[m];
   }
   function txBox(x, title) {
-    return '<div class="tx"><b>' + esc(title) + '　' + esc(x.id || '') + '</b><br>' + esc(x.date) + '　' + esc(tl(x.type)) + '　' + esc(x.emp || '') + '　' + esc(x.sku) + ' ×' + esc(x.qty) + '　' + esc(x.loc || '') + (x.toLoc ? '→' + esc(x.toLoc) : '') +
+    return '<div class="tx"><b>' + esc(title) + '　' + esc(x.id || '') + '</b><br>' + esc(x.date) + '　' + esc(tl(x.type)) + '　' + esc(x.emp || '') + '　' + esc(x.sku) + (skuNm(x.sku) ? '（' + esc(skuNm(x.sku)) + '）' : '') + ' ×' + esc(x.qty) + '　' + esc(x.loc || '') + (x.toLoc ? '→' + esc(x.toLoc) : '') +
       (x.basis ? '　依據：' + esc(tl(x.basis)) : '') + (x.check ? '<br>檢查：' + esc(x.check) : '') + (x.note ? '<br><span class="sub">' + esc(x.note) + '</span>' : '') + '</div>';
   }
   function sid(id) { var m = /^([A-Z]{2})\d{8}-0*(\d+)$/.exec(String(id || '')); return m ? m[1] + '-' + m[2] : String(id || ''); }   // v0.16：交易編號短顯示（類型＋流水號）
@@ -736,9 +759,102 @@ body.embed .tx{border-radius:8px}body.embed .msg{border-radius:8px}
 
   /* ---- 待我核准 ---- */
   var TYPE_BADGE = { '新增員工': 'b-blue', '匯入': 'b-blue', '補登': 'b-blue', '作廢': 'b-amber', '更正': 'b-amber', '前期更正': 'b-amber', '覆核': 'b-plain' };
+  /* ---- v0.17：料號搜尋選擇器——所有料號下拉都可以打字搜尋，依分類、款式分組 ---- */
+  var SKUSEL = 'select.sku,select[data-k=sku],select[data-r=sku],select[data-r=sku2]';
+  function skuNm(k) { var f = ((META && META.skus) || []).filter(function (s) { return s.sku === k; })[0]; return f ? f.name : ''; }
+  function skuMeta() {
+    var m = {}; ((META && META.skus) || []).forEach(function (s) { m[s.sku] = { name: s.name }; });
+    if (STOCK && STOCK.rows) STOCK.rows.forEach(function (x) { var o = m[x.sku] || (m[x.sku] = { name: x.name }); o.cat = grpOf(x); o.ord = ordOf(x); if (x.issuable && x.qty) o.ok = (o.ok || 0) + x.qty; else if (o.ok == null) o.ok = 0; });
+    return m;
+  }
+  function skuSync(sel) { var b = sel._skb; if (!b) return; var o = sel.options[sel.selectedIndex], t = o ? o.text : ''; if (b.textContent !== t) b.textContent = t; if (b.title !== t) b.title = t; b.classList.toggle('ph', !sel.value); if (b.disabled !== sel.disabled) b.disabled = sel.disabled; }
+  function skuEnhance() {
+    Array.prototype.forEach.call(document.querySelectorAll(SKUSEL), function (sel) {
+      if (sel._skb) { skuSync(sel); return; }
+      var b = document.createElement('button'); b.type = 'button'; b.className = 'skuBtn'; b.setAttribute('aria-haspopup', 'dialog'); b.setAttribute('aria-label', (sel.getAttribute('aria-label') || '料號') + '（點一下可搜尋）');
+      sel._skb = b; b._sel = sel; sel.classList.add('skuHid'); sel.parentNode.insertBefore(b, sel.nextSibling); skuSync(sel);
+    });
+  }
+  new MutationObserver(function (ms) { if (ms.some(function (m) { return !(m.target.classList && (m.target.classList.contains('skuBtn') || m.target.id === 'pkL')); })) skuEnhance(); }).observe(document.body, { childList: true, subtree: true });
+  document.addEventListener('change', function (ev) { if (ev.target && ev.target._skb) skuSync(ev.target); }, true);
+  setInterval(function () { Array.prototype.forEach.call(document.querySelectorAll('select.skuHid'), skuSync); }, 800);
+  var PK = null;
+  function pkOpen(cfg) {
+    var d = $('pkDlg');
+    if (!d) {
+      d = document.createElement('dialog'); d.id = 'pkDlg';
+      d.innerHTML = '<div class="pkHead"><b id="pkT" style="flex-basis:100%"></b><input id="pkQ" type="search" placeholder="打料號、品名、顏色或尺寸搜尋" autocomplete="off" aria-label="搜尋"><select id="pkC" aria-label="分類"></select><button type="button" class="btn ghost" id="pkX">關閉</button></div><div class="pkList" id="pkL"></div>';
+      document.body.appendChild(d);
+      $('pkX').onclick = function () { d.close(); };
+      d.addEventListener('click', function (ev) { if (ev.target === d) { d.close(); return; } var b = ev.target.closest('[data-pk]'); if (b) { var v = b.getAttribute('data-pk'); d.close(); PK.onPick(v); } });
+      $('pkQ').addEventListener('input', pkDraw); $('pkC').addEventListener('change', pkDraw);
+    }
+    PK = cfg; $('pkT').textContent = cfg.title; $('pkQ').value = '';
+    var cats = []; cfg.items.forEach(function (i) { if (i.cat && cats.indexOf(i.cat) < 0) cats.push(i.cat); });
+    $('pkC').innerHTML = opts(cats, '全部分類'); $('pkC').hidden = cats.length < 2;
+    pkDraw(); if (!d.open) d.showModal(); setTimeout(function () { $('pkQ').focus(); }, 30);
+  }
+  function pkDraw() {
+    var q = $('pkQ').value.trim().toLowerCase().split(/\s+/).filter(String), c = $('pkC').value, groups = {}, order = [], n = 0, shown = 0;
+    PK.items.forEach(function (i) {
+      if (c && i.cat !== c) return;
+      var hay = (i.v + ' ' + i.t + ' ' + i.cat + ' ' + i.prod).toLowerCase(); if (q.some(function (w) { return hay.indexOf(w) < 0; })) return;
+      var g = groups[i.cat] || (groups[i.cat] = { prods: {}, po: [] }); if (order.indexOf(i.cat) < 0) order.push(i.cat);
+      if (!g.prods[i.prod]) { g.prods[i.prod] = []; g.po.push(i.prod); } g.prods[i.prod].push(i); n++;
+    });
+    if (!n) { $('pkL').innerHTML = '<p class="empty">找不到符合的項目，換個關鍵字試試</p>'; return; }
+    $('pkL').innerHTML = order.map(function (cat) {
+      var g = groups[cat];
+      return (cat ? '<div class="pkCat">' + itemH('', cat) + '</div>' : '') + g.po.map(function (pn) {
+        if (shown > 400) return ''; var L = g.prods[pn]; shown += L.length;
+        return '<div class="pkRow">' + (pn ? '<div class="pkName">' + esc(pn) + '</div>' : '') + '<div class="pkSz">' + L.map(function (i) {
+          return '<button type="button" data-pk="' + esc(i.v) + '" class="' + (i.v === PK.value ? 'on' : '') + (i.ok === 0 ? ' zero' : '') + '" title="' + esc(i.t) + '">' + esc(i.lab) + (i.sub ? '<small>' + esc(i.sub) + '</small>' : '') + '</button>';
+        }).join('') + '</div></div>';
+      }).join('');
+    }).join('') + (shown > 400 ? '<p class="sub">結果太多，只顯示前面一部分，請再輸入關鍵字縮小範圍。</p>' : '');
+  }
+  function skuPick(sel) {
+    var M = skuMeta();
+    var items = Array.prototype.filter.call(sel.options, function (o) { return o.value; }).map(function (o) {
+      var m = M[o.value] || {}, name = m.name || o.text.split('　').slice(1).join('　') || o.text, sp = splitName(name), sized = sp[1] && sp[1] !== '—';
+      var held = (o.text.match(/（持有 (\d+)）/) || [])[1];
+      return { v: o.value, t: o.text, cat: m.cat || '', ord: m.ord == null ? 50 : m.ord, prod: sized ? sp[0].replace(/\s+_/g, '_') : name, lab: sized ? sizeCol(sp[1]) : o.value,
+        sub: held ? '持有 ' + held : (m.ok != null ? '可發 ' + m.ok : ''), ok: held ? null : (m.ok == null ? null : m.ok) };
+    });
+    items.sort(function (a, b) { return (a.ord - b.ord) || a.cat.localeCompare(b.cat, 'zh-Hant') || a.prod.localeCompare(b.prod, 'zh-Hant') || (sizeKey(a.lab) - sizeKey(b.lab)); });
+    pkOpen({ title: (sel.getAttribute('aria-label') || '料號') + '：點尺寸選取', items: items, value: sel.value, onPick: function (v) { sel.value = v; skuSync(sel); sel.dispatchEvent(new Event('change', { bubbles: true })); sel.dispatchEvent(new Event('input', { bubbles: true })); } });
+  }
+  function rEmpPick() {
+    var act = META.emps || [], all = ROP === '退回' ? (META.allEmps || []) : act;
+    var items = all.map(function (x) { var off = act.indexOf(x) < 0; return { v: x, t: x, cat: off ? '已離職' : '在職', ord: off ? 2 : 1, prod: '', lab: x + (off ? '（離）' : ''), sub: '' }; }).sort(function (a, b) { return a.ord - b.ord; });
+    pkOpen({ title: ROP === '退回' ? '選擇員工（在職在前，離職的在後面）' : '選擇員工', items: items, value: noLeftMark($('rEmp').value), onPick: function (v) { $('rEmp').value = v + (act.indexOf(v) < 0 ? '（離）' : ''); $('rEmp').dispatchEvent(new Event('input', { bubbles: true })); $('rEmp').dispatchEvent(new Event('change', { bubbles: true })); } });
+  }
+  /* ---- v0.17：退回時一鍵帶入員工全部持有 ---- */
+  var RFILL = false;
+  function rHeldBox() {
+    var hb = $('rHeldBox'); if (!hb) return;
+    if (ROP !== '退回' || !HELDEMP || !HELD) { hb.innerHTML = ''; return; }
+    hb.innerHTML = HELD.length ? '<div class="msg ok" style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between"><span>' + esc(HELDEMP) + ' 目前持有 ' + HELD.length + ' 個料號、共 ' + HELD.reduce(function (s, h) { return s + h.qty; }, 0) + ' 件</span><button type="button" class="btn" id="rFillAll">全部帶入退回</button></div>' : '<div class="msg warn">' + esc(HELDEMP) + ' 目前沒有持有制服</div>';
+    if (RFILL && HELD.length) { RFILL = false; rFillAll(); }
+  }
+  function rFillAll() {
+    if (!HELD || !HELD.length) return; var tb = $('rBody'); tb.innerHTML = ''; rAddRows(HELD.length);
+    Array.prototype.forEach.call(tb.querySelectorAll('tr'), function (tr, i) {
+      var h = HELD[i], s = tr.querySelector('[data-r=sku]'), q = tr.querySelector('[data-r=qty]');
+      if (s) { s.value = h.sku; s.dispatchEvent(new Event('change', { bubbles: true })); } if (q) q.value = h.qty;
+    });
+    show($('rmsg'), 'ok', '已帶入 ' + HELD.length + ' 項持有制服，請確認數量和去向後再送出。');
+  }
+  document.addEventListener('click', function (ev) {
+    var t = ev.target; if (!t || !t.closest) return;
+    var b = t.closest('.skuBtn'); if (b && !b.disabled) { skuPick(b._sel); return; }
+    if (t.id === 'rFillAll') { rFillAll(); return; }
+    if (t.id === 'rEmpPk') { rEmpPick(); return; }
+    if (t.id === 'eRet2') { goReturn(); return; }
+  });
   function linesTable(L) {
     return '<div class="scroll"><table class="mini" style="min-width:720px"><thead><tr><th>日期</th><th>類型</th><th>員工</th><th>料號</th><th>數量</th><th>地點</th><th>依據／單號</th><th>備註</th></tr></thead><tbody>' +
-      L.map(function (x) { return '<tr><td>' + esc(x.date) + '</td><td>' + esc(tl(x.type)) + '</td><td>' + esc(x.emp) + '</td><td>' + esc(x.sku) + '</td><td>' + esc(x.qty) + '</td><td>' + esc(x.loc) + (x.toLoc ? '→' + esc(x.toLoc) : '') + '</td><td>' + esc([x.basis, x.ref].filter(String).join('／')) + '</td><td>' + esc(x.note) + '</td></tr>'; }).join('') + '</tbody></table></div>';
+      L.map(function (x) { return '<tr><td>' + esc(x.date) + '</td><td>' + esc(tl(x.type)) + '</td><td>' + esc(x.emp) + '</td><td><span class="code">' + esc(x.sku) + '</span>' + (skuNm(x.sku) ? '<div class="sub">' + esc(skuNm(x.sku)) + '</div>' : '') + '</td><td>' + esc(x.qty) + '</td><td>' + esc(x.loc) + (x.toLoc ? '→' + esc(x.toLoc) : '') + '</td><td>' + esc([x.basis, x.ref].filter(String).join('／')) + '</td><td>' + esc(x.note) + '</td></tr>'; }).join('') + '</tbody></table></div>';
   }
   function loadPending() {
     $('plist').innerHTML = '<div class="empty">讀取中…</div>';
@@ -953,6 +1069,7 @@ body.embed .tx{border-radius:8px}body.embed .msg{border-radius:8px}
       return;
     }
     if (ROP === '退回' && HELD) Array.prototype.forEach.call(tb.querySelectorAll('[data-r=sku]'), function (sel) { var v = sel.value; sel.innerHTML = heldOpts(); if (v) sel.value = v; });
+    rHeldBox();
   }
   function heldOpts() { return '<option value="">' + (HELD.length ? '（選擇員工持有的料號）' : '（這位員工目前沒有持有）') + '</option>' + HELD.map(function (h) { return '<option value="' + esc(h.sku) + '">' + esc(h.sku + '　' + h.name + '（持有 ' + h.qty + '）') + '</option>'; }).join(''); }
   function rAddRows(n) {
@@ -961,7 +1078,8 @@ body.embed .tx{border-radius:8px}body.embed .msg{border-radius:8px}
   }
   function rSetup(keepEmp) {
     ROP = rOp(); rNewToken();
-    $('rHead').innerHTML = '<tr>' + RCOLS[ROP].map(function (c) { return '<th>' + esc(c[1]) + '</th>'; }).join('') + '</tr>';
+    $('rHead').innerHTML = '<tr>' + RCOLS[ROP].map(function (c) { return '<th' + (c[0] === 'stk' ? ' class="stkh"' : c[0] === 'pick' ? ' style="text-align:center;width:48px"' : '') + '>' + esc(c[1]) + '</th>'; }).join('') + '</tr>';
+    var hb0 = $('rHeldBox'); if (hb0) hb0.innerHTML = '';
     $('rBody').innerHTML = ''; if (ROP !== '換尺寸') rAddRows(5);
     if ($('rMore')) $('rMore').hidden = ROP === '換尺寸';
     $('rEmpF').hidden = ROP === '入庫';
@@ -1096,7 +1214,7 @@ body.embed .tx{border-radius:8px}body.embed .msg{border-radius:8px}
     return '<div class="row" style="margin-top:8px"><button class="btn ghost" id="eLeave" type="button">辦理離職</button></div>' +
       '<div class="nbox" id="lBox" hidden><h3>辦理離職</h3><p class="sub">送出後建立「員工離職」申請，核准人核准後才寫入離職日並結束職務期間。領取紀錄全部保留，離職後仍可在這裡查詢。</p>' +
       '<div class="grid"><label class="f">離職日<input id="lDate" type="date"></label><label class="f">原因（選填）<input id="lWhy" autocomplete="off" maxlength="60"></label></div>' +
-      '<div class="row"><button class="btn" id="lSend" type="button">送出離職申請</button><button class="btn ghost" id="lCancel" type="button">取消</button></div><div id="lmsg" class="msg"></div></div>';
+      '<div class="row"><button class="btn" id="lSend" type="button">送出離職申請</button><button class="btn ghost" id="eRet2" type="button">直接登記繳回持有制服</button><button class="btn ghost" id="lCancel" type="button">取消</button></div><div id="lmsg" class="msg"></div></div>';
   }
   function leaveBox(l) {
     return '<table class="ebox"><tr><th>員工</th><td>' + esc(l.id + ' ' + (l.name || '')) + '</td></tr><tr><th>離職日</th><td>' + esc(l.date) + '</td></tr>' + (l.reason ? '<tr><th>原因</th><td>' + esc(l.reason) + '</td></tr>' : '') + '</table><p class="sub">核准後：員工表寫入離職日、職務期間結束；帳本與領取紀錄不變。</p>';
@@ -1113,7 +1231,7 @@ body.embed .tx{border-radius:8px}body.embed .msg{border-radius:8px}
   function goReturn() {
     var e = EMP.emp, v = (META.allEmps || []).filter(function (x) { return x.split(/\s+/)[0] === e.id; })[0] || (e.id + ' ' + e.name);
     go('rec'); var r = document.querySelector('input[name=rop][value="退回"]'); r.checked = true; rSetup(true);
-    $('rEmp').value = v; $('rBasis').value = '離職退回';
+    $('rEmp').value = v; $('rBasis').value = '離職退回'; RFILL = true; HELD = null; HELDEMP = ''; rHeld();
   }
 
   /* ---- 員工明細（v0.11） ---- */
