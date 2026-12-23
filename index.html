@@ -1323,7 +1323,7 @@ th.stkh{text-align:center}
     var box = $('lHeld'); if (!box || !LHELD) return;
     if (!LHELD.length) { box.innerHTML = '這位員工目前沒有持有制服，不用繳回。'; if ($('lRetOnly')) $('lRetOnly').disabled = true; return; }
     var to = function () { return '<select data-lh="to" aria-label="去向">' + opts(['二手區', '總倉', '報廢區']) + '</select>'; };
-    box.innerHTML = '<p class="sub" style="margin:4px 0 8px">勾選要繳回的制服。去向：舊了但能穿放「二手區」，還能當新品發的放「總倉」，不能用的放「報廢區」。沒交回的不要勾。</p>' +
+    box.innerHTML = '<p class="sub" style="margin:4px 0 8px">勾選要繳回的制服。去向：舊了但能穿放「二手區」，還能當新品發的放「總倉」，不能用的放「報廢區」。沒交回的不要勾。繳回日期會記成今天。</p>' +
       '<div class="scroll"><table class="lh"><thead><tr><th class="w1">繳回</th><th>料號／品名</th><th class="n w3">持有</th><th class="w4">繳回數量</th><th class="w5">去向</th></tr></thead><tbody>' +
       LHELD.map(function (h, i) { return '<tr data-lhi="' + i + '"><td><label class="lhc"><input type="checkbox" data-lh="pick" checked aria-label="繳回 ' + esc(h.name) + '"></label></td><td><span class="code">' + esc(h.sku) + '</span>' + esc(h.name) + '</td><td class="n" data-l="持有">' + h.qty + '</td><td data-l="繳回數量"><input data-lh="qty" type="number" min="1" max="' + h.qty + '" step="1" value="' + h.qty + '" aria-label="繳回數量"></td><td data-l="去向">' + to() + '</td></tr>'; }).join('') +
       '</tbody></table></div><div class="row lhbtn"><button class="btn ghost" type="button" id="lAllOn">全部勾選</button><button class="btn ghost" type="button" id="lAllOff">全部不勾</button></div>';
@@ -1356,7 +1356,7 @@ th.stkh{text-align:center}
     call('leave', { emp: EMP.emp.id, date: d, reason: $('lWhy').value.trim() }, function (r) {
       if (!r.ok) { $('lSend').disabled = false; show($('lmsg'), 'bad', r.msg); return; }
       var m1 = r.msg + '\n離職申請核准後才會生效；在那之前仍是在職。';
-      lReturn(d, m1, function (ok, m2) {
+      lReturn(META.today, m1, function (ok, m2) {
         show($('lmsg'), ok ? 'ok' : 'bad', m1 + (m2 ? '\n' + m2 : '') + (ok ? '' : '\n離職申請已經送出；繳回請修正後按下面的「登記繳回」重送。'));
         if (!ok) { $('lSend').disabled = true; lRetBtn(); } else lHeldLoad();
         counts();
@@ -1367,7 +1367,7 @@ th.stkh{text-align:center}
   function lRetOnly() {
     var L = lHeldLines(); if (!L.lines.length && !L.bad.length) { show($('lmsg'), 'bad', '沒有勾選要繳回的制服'); return; }
     $('lRetOnly').disabled = true; show($('lmsg'), 'warn', '送出中…');
-    lReturn(($('lDate') && $('lDate').value) || META.today, '', function (ok, m) { $('lRetOnly').disabled = false; show($('lmsg'), ok ? 'ok' : 'bad', m); if (ok) { lHeldLoad(); counts(); } });
+    lReturn(META.today, '', function (ok, m) { $('lRetOnly').disabled = false; show($('lmsg'), ok ? 'ok' : 'bad', m); if (ok) { lHeldLoad(); counts(); } });
   }
   function goReturn() {
     var e = EMP.emp, v = (META.allEmps || []).filter(function (x) { return x.split(/\s+/)[0] === e.id; })[0] || (e.id + ' ' + e.name);
