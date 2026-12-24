@@ -286,6 +286,11 @@ th.stkh{text-align:center}
 .lh td{display:block;border:0;padding:0}.lh td:nth-child(2){grid-column:2/5;align-self:center;overflow-wrap:anywhere}
 .lh td:nth-child(3){grid-column:2}.lh td.n{line-height:44px}
 .lh td[data-l]::before{content:attr(data-l);display:block;font-size:13px;font-weight:400;line-height:1.5;color:var(--mute);text-align:start}.lh td.n::before{text-align:center}}
+/* 異動紀錄 */
+.gt{width:100%;border-collapse:collapse;font-size:14px}.gt th{text-align:start;font-size:13px;font-weight:600;color:var(--mute);padding:8px;white-space:nowrap}.gt td{padding:10px 8px;border-top:1px solid var(--line);vertical-align:top;overflow-wrap:anywhere}
+.gt .nw{white-space:nowrap}.gt .e{min-width:7em}.gt .code{display:block;font-size:13px;color:var(--mute)}.gt .bad{color:var(--red);font-weight:600}
+.gpg{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:center;margin:14px 0}
+@media(max-width:760px){.gt,.gt tbody{display:block}.gt thead{display:none}.gt tr{display:block;padding:10px 0;border-top:1px solid var(--line)}.gt tr:first-child{border-top:0}.gt td{display:grid;grid-template-columns:5em minmax(0,1fr);gap:8px;border:0;padding:3px 0}.gt td::before{content:attr(data-l);color:var(--mute);font-size:13px}.gt td.no{display:none}}
 </style>
 </head>
 <body>
@@ -309,6 +314,7 @@ th.stkh{text-align:center}
       <button class="tab adv" role="tab" data-v="fix" aria-selected="false"><b class="num">±</b><span>更正／覆核</span><small data-off="送出後直接寫入">送出後待核准</small></button>
       <button class="tab" role="tab" data-v="pending" aria-selected="false"><b class="num" id="nPend">–</b><span>待我核准</span><small id="sPend"></small></button>
       <button class="tab adv" role="tab" data-v="mine" aria-selected="false"><b class="num" id="nMine">–</b><span>我的紀錄</span><small id="sMine"></small></button>
+      <button class="tab" role="tab" data-v="log" aria-selected="false"><b class="num">≡</b><span>異動紀錄</span><small>全部人的登記</small></button>
       <button class="tab" role="tab" data-v="stock" aria-selected="false"><b class="num" id="nStock">–</b><span>庫存</span><small id="sStock"></small></button>
       <button class="tab" role="tab" data-v="emp" aria-selected="false"><b class="num">☰</b><span>員工明細</span><small>領取紀錄・簽收單</small></button>
       <button class="tabx" id="advBtn" type="button" aria-label="顯示或隱藏進階功能"><b class="num">⋯</b><span>進階</span><small>補登・更正・紀錄</small></button>
@@ -424,6 +430,19 @@ th.stkh{text-align:center}
     <div class="list" id="mlist"></div>
   </section>
 
+  <!-- 異動紀錄 -->
+  <section id="v-log" class="hide">
+    <div class="head"><div><h2>異動紀錄</h2><p id="gSum">所有人登記的領用、退回、入庫、盤點和更正，最新登記的在最上面。</p></div></div>
+    <div class="stockbar">
+      <label class="f">搜尋<input id="gQ" type="search" placeholder="員工、料號、品名、經辦人" autocomplete="off"></label>
+      <label class="f">類型<select id="gT"></select></label>
+      <label class="f">公司<select id="gG"></select></label>
+      <label class="chk"><input type="checkbox" id="gBad">只看有問題的</label>
+      <div class="sexp"><button class="btn ghost" id="gCsv" type="button">下載 Excel</button></div>
+    </div>
+    <div id="gList"></div><div id="gPg" class="gpg"></div>
+  </section>
+
   <!-- 庫存 -->
   <section id="v-stock" class="hide">
     <div class="head"><div><h2>庫存</h2><p>數量來自試算表「庫存」表的公式，只計入檢查通過的交易。這裡只能查看，不能修改。</p></div><p class="sub" id="sAsOf"></p></div>
@@ -502,7 +521,7 @@ th.stkh{text-align:center}
   /* ================================= */
 
   var META = null, ME = null, TOKEN = null, IDT = null, IDEXP = 0, LINES = 8, VIEW = 'issue';
-  var VIEWS = ['rec', 'issue', 'bulk', 'fix', 'pending', 'mine', 'stock', 'emp'], EMP = null;
+  var VIEWS = ['rec', 'issue', 'bulk', 'fix', 'pending', 'mine', 'log', 'stock', 'emp'], EMP = null;
   /* 嵌入總務中控台：只在網址帶 ?embed=1 且放在框架裡時啟用；只和 Apps Script 的網頁（googleusercontent.com）互傳畫面切換訊息 */
   var EMBED = /[?&]embed=1(&|$)/.test(location.search) && window.parent !== window;
   if (EMBED) document.body.classList.add('embed');
@@ -630,7 +649,7 @@ th.stkh{text-align:center}
     VIEWS.forEach(function (x) { $('v-' + x).className = x === v ? '' : 'hide'; });
     if (location.hash.slice(1) !== v) history.replaceState(null, '', '#' + v);
     post({ type: 'view', v: v });
-    if (v === 'pending') loadPending(); if (v === 'mine') loadMine(); if (v === 'stock') loadStock(); if (v === 'emp') empInit();
+    if (v === 'pending') loadPending(); if (v === 'mine') loadMine(); if (v === 'log') loadLog(); if (v === 'stock') loadStock(); if (v === 'emp') empInit();
   }
 
   /* ---- 發放登記 ---- */
@@ -1018,6 +1037,50 @@ th.stkh{text-align:center}
       $('mlist').innerHTML = items.join('') || '<div class="empty"><b>還沒有紀錄</b>送出發放或申請後會出現在這裡。</div>';
     }, function (r) { $('mlist').innerHTML = '<div class="empty"><b>讀取失敗</b>' + esc(r.msg) + '</div>'; });
   }
+
+  /* ---- 異動紀錄（唯讀；全部人的登記） ---- */
+  var GLOG = null, GPG = 1, GN = 40;
+  function loadLog() {
+    if (!GLOG) $('gList').innerHTML = '<div class="empty">讀取中…</div>';
+    var bad = function (r) { $('gPg').innerHTML = ''; GLOG = null; $('gList').innerHTML = '<div class="empty"><b>讀取失敗</b>' + esc(r.msg) + '</div>'; };
+    call('txlog', {}, function (r) {
+      if (!r.ok) return bad(r);
+      GLOG = r;
+      var fill = function (id, all, list) { var k = $(id).value; $(id).innerHTML = '<option value="">' + all + '</option>' + list.map(function (x) { return '<option value="' + esc(x[0]) + '">' + esc(x[1]) + '</option>'; }).join(''); $(id).value = list.some(function (x) { return x[0] === k; }) ? k : ''; };
+      fill('gT', '全部類型', uniq(r.rows.map(function (x) { return x.type; })).sort(function (a, b) { return a.localeCompare(b, 'zh-Hant'); }).map(function (x) { return [x, x]; }));
+      fill('gG', '全部', uniq(r.rows.map(function (x) { return x.group; })).map(function (x) { return [x, x === 'KIA' ? 'Kia' : x]; }));
+      renderLog();
+    }, bad);
+  }
+  function gOk(x) { return /^OK/.test(x.check); }
+  function gRows() {
+    var q = $('gQ').value.trim().toLowerCase(), t = $('gT').value, g = $('gG').value, b = $('gBad').checked;
+    return GLOG.rows.filter(function (x) { return (!t || x.type === t) && (!g || x.group === g) && (!b || !gOk(x)) && (!q || [x.id, sid(x.id), x.emp, x.sku, x.name, x.who, x.note, x.loc, x.to].join(' ').toLowerCase().indexOf(q) >= 0); });
+  }
+  function renderLog() {
+    if (!GLOG) return;
+    var l = gRows(), pages = Math.max(1, Math.ceil(l.length / GN)); GPG = Math.min(Math.max(1, GPG), pages);
+    $('gSum').textContent = '所有人登記的領用、退回、入庫、盤點和更正，最新登記的在最上面。' + (l.length === GLOG.rows.length ? '共 ' + l.length + ' 筆。' : '符合 ' + l.length + ' 筆，全部 ' + GLOG.rows.length + ' 筆。') + (GLOG.more ? '只顯示最近的紀錄，更早的仍在帳本裡。' : '');
+    var td = function (lab, h, c) { return '<td data-l="' + lab + '" class="' + (c || '') + (h === '' ? ' no' : '') + '"><span>' + h + '</span></td>'; };
+    $('gList').innerHTML = !l.length ? '<div class="empty"><b>沒有符合的紀錄</b>換個條件再試試。</div>' :
+      '<div class="panel"><table class="gt"><thead><tr><th>日期</th><th>類型</th><th>員工</th><th>品項</th><th>數量</th><th>地點</th><th>經辦人</th><th>說明</th></tr></thead><tbody>' + l.slice((GPG - 1) * GN, GPG * GN).map(function (x) {
+        return '<tr>' + td('日期', esc(x.date) + '<span class="code" title="' + esc(x.id) + '">' + esc(sid(x.id)) + '</span>', 'nw') + td('類型', esc(x.type), 'nw') + td('員工', esc(x.emp), 'e') + td('品項', x.sku ? esc(x.name || x.sku) + '<span class="code">' + esc(x.sku) + '</span>' : '') +
+          td('數量', esc(x.qty), 'nw') + td('地點', esc(x.loc) + (x.to ? ' → ' + esc(x.to) : ''), 'nw') + td('經辦人', esc(x.who)) +
+          td('說明', (gOk(x) ? '' : '<span class="bad">' + esc(x.check || '檢查中') + '</span>' + (x.note || x.ref ? '<br>' : '')) + (x.ref ? '原交易 ' + esc(sid(x.ref)) + (x.note ? '・' : '') : '') + esc(x.note)) + '</tr>';
+      }).join('') + '</tbody></table></div>';
+    $('gPg').innerHTML = pages < 2 ? '' : '<button class="btn ghost" type="button" data-gpg="' + (GPG - 1) + '"' + (GPG < 2 ? ' disabled' : '') + '>上一頁</button><span class="sub">第 ' + GPG + '／' + pages + ' 頁</span><button class="btn ghost" type="button" data-gpg="' + (GPG + 1) + '"' + (GPG >= pages ? ' disabled' : '') + '>下一頁</button>';
+  }
+  function csvLog() {
+    if (!GLOG) { toast('紀錄還沒讀到'); return; }
+    var l = gRows(), cell = function (v) { v = v == null ? '' : String(v); if (/^[=+@-]/.test(v)) v = "'" + v; return /[",\n\r]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; };
+    var lines = [['交易編號', '日期', '類型', '員工', '公司', '料號', '品名', '數量', '地點', '轉入地點', '經辦人', '原交易', '說明', '檢查結果'].join(',')].concat(l.map(function (x) { return [x.id, x.date, x.type, x.emp, x.group, x.sku, x.name, typeof x.qty === 'number' ? '' : x.qty, x.loc, x.to, x.who, x.ref, x.note, x.check].map(cell).map(function (v, i) { return i === 7 && typeof x.qty === 'number' ? x.qty : v; }).join(','); }));
+    var a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['\ufeff' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8' })); a.download = '制服異動紀錄_' + stamp().slice(0, 10).replace(/-/g, '') + '.csv';
+    document.body.appendChild(a); a.click(); setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+    toast('已下載 ' + l.length + ' 筆');
+  }
+  ['gQ', 'gT', 'gG', 'gBad'].forEach(function (id) { $(id).addEventListener('input', function () { GPG = 1; renderLog(); }); });
+  $('gCsv').addEventListener('click', csvLog);
+  $('gPg').addEventListener('click', function (e) { var b = e.target.closest('[data-gpg]'); if (!b) return; GPG = +b.getAttribute('data-gpg'); renderLog(); $('v-log').scrollIntoView({ block: 'start' }); });
 
   /* ---- 庫存（唯讀；數量取自試算表「庫存」表的公式，網頁只做顯示與加總） ---- */
   var STOCK = null;
@@ -1744,7 +1807,7 @@ th.stkh{text-align:center}
     var id = b.id;
     if (id === 'send') send();
     else if (id === 'reset') { resetForm(); $('imsg').className = 'msg'; }
-    else if (id === 'refresh') { counts(); if (VIEW === 'pending') loadPending(); if (VIEW === 'mine') loadMine(); if (VIEW === 'stock') loadStock(); else fetchStock(); toast('已更新'); }
+    else if (id === 'refresh') { counts(); if (VIEW === 'pending') loadPending(); if (VIEW === 'mine') loadMine(); if (VIEW === 'log') loadLog(); if (VIEW === 'stock') loadStock(); else fetchStock(); toast('已更新'); }
     else if (id === 'pwBtn') { $('pwBox').hidden = false; $('pwMsg').className = 'msg'; $('pwOld').focus(); } else if (id === 'pwCancel') $('pwBox').hidden = true; else if (id === 'pwSave') pwSave();
     else if (id === 'lgGo') doLogin(); else if (id === 'lgForgot') doForgot();
     else if (id === 'logout') { needLogin(); $('pwBox').hidden = true; $('smsg').className = 'msg'; }
