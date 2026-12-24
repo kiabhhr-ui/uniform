@@ -305,8 +305,8 @@ th.stkh{text-align:center}
     <nav class="tabs hide" id="tabs" role="tablist">
       <button class="tab" role="tab" data-v="rec" aria-selected="true"><b class="num">＋</b><span>登記</span><small>領用・退回・入庫</small></button>
       <button class="tab adv" role="tab" data-v="issue" aria-selected="false"><b class="num">＋</b><span>發放登記</span><small>直接寫入帳本</small></button>
-      <button class="tab adv" role="tab" data-v="bulk" aria-selected="false"><b class="num">＋</b><span>補登／匯入</span><small>送出後待核准</small></button>
-      <button class="tab adv" role="tab" data-v="fix" aria-selected="false"><b class="num">±</b><span>更正／覆核</span><small>送出後待核准</small></button>
+      <button class="tab adv" role="tab" data-v="bulk" aria-selected="false"><b class="num">＋</b><span>補登／匯入</span><small data-off="送出後直接寫入">送出後待核准</small></button>
+      <button class="tab adv" role="tab" data-v="fix" aria-selected="false"><b class="num">±</b><span>更正／覆核</span><small data-off="送出後直接寫入">送出後待核准</small></button>
       <button class="tab" role="tab" data-v="pending" aria-selected="false"><b class="num" id="nPend">–</b><span>待我核准</span><small id="sPend"></small></button>
       <button class="tab adv" role="tab" data-v="mine" aria-selected="false"><b class="num" id="nMine">–</b><span>我的紀錄</span><small id="sMine"></small></button>
       <button class="tab" role="tab" data-v="stock" aria-selected="false"><b class="num" id="nStock">–</b><span>庫存</span><small id="sStock"></small></button>
@@ -328,7 +328,7 @@ th.stkh{text-align:center}
 
   <!-- 登記（v0.12） -->
   <section id="v-rec" class="hide">
-    <div class="head"><div><h2>登記</h2><p>領用、退回、換尺寸、入庫都在這裡登記。7 天內的登記送出後直接寫入；更早的日期請用「進階 → 補登」（需核准）。</p></div></div>
+    <div class="head"><div><h2>登記</h2><p data-off="領用、退回、換尺寸、入庫都在這裡登記，送出後直接寫入；7 天前或更早的日期請用「進階 → 補登」。">領用、退回、換尺寸、入庫都在這裡登記。7 天內的登記送出後直接寫入；更早的日期請用「進階 → 補登」（需核准）。</p></div></div>
     <div class="panel">
       <div class="seg" role="radiogroup" aria-label="作業"><label><input type="radio" name="rop" value="領用" checked>領用</label><label><input type="radio" name="rop" value="退回">退回</label><label><input type="radio" name="rop" value="換尺寸">換尺寸</label><label><input type="radio" name="rop" value="入庫">入庫</label></div>
       <p id="rHint" class="sub"></p><div id="rHeldBox"></div>
@@ -368,7 +368,7 @@ th.stkh{text-align:center}
 
   <!-- 補登／匯入 -->
   <section id="v-bulk" class="hide">
-    <div class="head"><div><h2>補登／匯入</h2><p>送出後只建立申請，核准人核准後才寫入帳本。補登每次最多 50 列，匯入每批最多 200 列。</p></div></div>
+    <div class="head"><div><h2>補登／匯入</h2><p data-off="目前不用核准，送出後直接寫入帳本，請先確認內容。補登每次最多 50 列，匯入每批最多 200 列。">送出後只建立申請，核准人核准後才寫入帳本。補登每次最多 50 列，匯入每批最多 200 列。</p></div></div>
     <div class="panel">
       <div class="seg" role="radiogroup" aria-label="類型">
         <label><input type="radio" name="bk" value="backfill" checked>補登（漏登的交易）</label>
@@ -389,7 +389,7 @@ th.stkh{text-align:center}
 
   <!-- 更正／覆核 -->
   <section id="v-fix" class="hide">
-    <div class="head"><div><h2>更正／覆核</h2><p>送出後只建立申請，核准人核准後才寫入帳本。原交易不會被刪除。</p></div></div>
+    <div class="head"><div><h2>更正／覆核</h2><p data-off="目前不用核准，送出後直接寫入帳本，請先確認內容。原交易不會被刪除。">送出後只建立申請，核准人核准後才寫入帳本。原交易不會被刪除。</p></div></div>
     <div class="panel">
       <div class="seg" role="radiogroup" aria-label="方式">
         <label><input type="radio" name="fx" value="作廢" checked>作廢</label>
@@ -420,7 +420,7 @@ th.stkh{text-align:center}
 
   <!-- 我的紀錄 -->
   <section id="v-mine" class="hide">
-    <div class="head"><div><h2>我的紀錄</h2><p>最近 15 筆發放與申請。</p></div></div>
+    <div class="head"><div><h2>我的紀錄</h2><p>最近 15 筆發放與申請。</p></div></div><div class="msg" id="mmsg"></div>
     <div class="list" id="mlist"></div>
   </section>
 
@@ -463,7 +463,7 @@ th.stkh{text-align:center}
     </div>
     <div class="panel nbox" id="nBox" hidden>
       <h3>新增員工</h3>
-      <p class="sub">送出後會建立「新增員工」申請，核准人核准後才會加入員工名單；加入後發放登記、應發數量與員工明細都會自動出現這位員工。</p>
+      <p class="sub" data-off="目前不用核准，送出後直接加入員工名單；加入後發放登記、應發數量與員工明細都會自動出現這位員工。">送出後會建立「新增員工」申請，核准人核准後才會加入員工名單；加入後發放登記、應發數量與員工明細都會自動出現這位員工。</p>
       <fieldset><legend>基本資料</legend><div class="grid">
         <label class="f">員工編號<input id="nId" autocomplete="off" placeholder="例如 PCTN02020"></label>
         <label class="f">姓名<input id="nName" autocomplete="off"></label>
@@ -595,7 +595,7 @@ th.stkh{text-align:center}
     $('smsg').className = 'msg'; show($('smsg'), 'warn', '登入中，正在讀取資料…');
     call('meta', {}, function (r) {
       if (!r.ok) { needLogin(r.setup ? r.msg : r.msg); return; }
-      META = r.meta; ME = r.me;
+      META = r.meta; ME = r.me; apprText();
       $('v-signin').className = 'hide'; $('tabs').className = 'tabs'; $('meBox').hidden = false;
       $('meAv').outerHTML = avatar(ME.name).replace('class="av"', 'class="av" id="meAv"');
       $('meName').textContent = ME.name + (ME.role ? '（' + ME.role + '）' : ''); $('meMail').textContent = String(ME.email).replace(/@員編$/, '').toUpperCase();
@@ -721,7 +721,7 @@ th.stkh{text-align:center}
     var a = bkMode(), rows = readRows($('bkRows')), data = a === 'backfill' ? { reason: $('bkReason').value, lines: rows } : { note: $('bkReason').value, lines: rows };
     $('bkSend').disabled = true; show($('bkmsg'), 'warn', '送出中…');
     call(a === 'backfill' ? 'backfill' : 'import', data, done, done);
-    function done(r) { $('bkSend').disabled = false; show($('bkmsg'), r.ok ? 'ok' : 'bad', r.msg + (r.net ? '\n內容已保留，可以再按一次「送出申請」（若前一次其實已送出，系統會提示重複送出）。' : '')); if (r.ok) { bkInit(); toast('已送出申請'); counts(); } }
+    function done(r) { $('bkSend').disabled = false; show($('bkmsg'), apprLv(r), r.msg + (r.net ? '\n內容已保留，可以再按一次「送出申請」（若前一次其實已送出，系統會提示重複送出）。' : '')); if (r.ok) { bkInit(); toast(isAuto(r.msg) ? '已直接寫入' : '已送出申請'); counts(); fetchStock(); } }
   }
 
   /* ---- 更正／覆核 ---- */
@@ -768,7 +768,7 @@ th.stkh{text-align:center}
     if (m !== '覆核') { data.mode = m; data.lines = m === '作廢' ? [] : readRows($('fxRows')); }
     $('fxSend').disabled = true; show($('fxmsg'), 'warn', '送出中…');
     call(m === '覆核' ? 'review' : 'correct', data, done, done);
-    function done(r) { $('fxSend').disabled = false; show($('fxmsg'), r.ok ? 'ok' : 'bad', r.msg); if (r.ok) { $('fxRef').value = ''; $('fxReason').value = ''; $('fxOrig').innerHTML = ''; fxSetup(); toast('已送出申請'); counts(); } }
+    function done(r) { $('fxSend').disabled = false; show($('fxmsg'), apprLv(r), r.msg); if (r.ok) { $('fxRef').value = ''; $('fxReason').value = ''; $('fxOrig').innerHTML = ''; fxSetup(); toast(isAuto(r.msg) ? '已直接寫入' : '已送出申請'); counts(); fetchStock(); } }
   }
 
   /* ---- 待我核准 ---- */
@@ -890,7 +890,7 @@ th.stkh{text-align:center}
     $('sMiss').innerHTML = '';
     $('sKpi').innerHTML = kpi(L.length, loc + ' 要盤的料號') + kpi(done.length, '已盤') + kpi(done.filter(function (x) { return !audIsDiff(A[x.sku], x); }).length, '相符') + kpi(diff.length, '有差異', diff.length > 0);
     var can = ME && ME.canSubmit;
-    var head = '<div class="panel" style="margin-bottom:12px"><b>線上盤點：' + esc(stockCo() === 'KIA' ? 'Kia' : 'SS') + '・' + esc(loc) + '</b><p class="sub" style="margin:4px 0 10px">逐項按「相符」，數量不對就按「有差異」填實點數量。進度會存在這台裝置，可以分次盤。按「送出差異」會建立補登申請，核准後才更新庫存：多出來的記「盤點調整」，短少的記「調撥」到報廢區。</p>' +
+    var head = '<div class="panel" style="margin-bottom:12px"><b>線上盤點：' + esc(stockCo() === 'KIA' ? 'Kia' : 'SS') + '・' + esc(loc) + '</b><p class="sub" style="margin:4px 0 10px">逐項按「相符」，數量不對就按「有差異」填實點數量。進度會存在這台裝置，可以分次盤。按「送出差異」' + (META.skipAppr ? '會直接更新庫存（目前不用核准）' : '會建立補登申請，核准後才更新庫存') + '：多出來的記「盤點調整」，短少的記「調撥」到報廢區。</p>' +
       '<div class="row"><button class="btn" id="audSend" type="button"' + (diff.length && can ? '' : ' disabled') + '>送出差異（' + diff.length + ' 筆）</button><button class="btn ghost" id="audAllOk" type="button">畫面上未盤的全部標相符</button><button class="btn ghost" id="audClear" type="button">清除這次盤點</button></div><div id="audMsg" class="msg"></div></div>';
     if (!L.length) { $('slist').innerHTML = head + '<div class="empty"><b>這個地點沒有符合的料號</b>可以取消「只看有庫存」或清除搜尋。</div>'; return; }
     var groups = {}, order = []; L.forEach(function (x) { var g = grpOf(x); if (!groups[g]) { groups[g] = []; order.push(g); } groups[g].push(x); });
@@ -922,7 +922,7 @@ th.stkh{text-align:center}
     var reason = '線上盤點 ' + date + '（' + (co === 'KIA' ? 'Kia' : 'SS') + '・' + loc + '）共 ' + lines.length + ' 筆差異', k = 0, msgs = [];
     $('audSend').disabled = true; show($('audMsg'), 'warn', '送出中…');
     (function next() {
-      if (k >= chunks.length) { audPut({}); renderStock(); show($('audMsg'), 'ok', msgs.join('\n') + '\n這次的盤點進度已清除；核准後庫存才會更新。'); toast('已送出盤點差異'); counts(); return; }
+      if (k >= chunks.length) { audPut({}); renderStock(); show($('audMsg'), msgs.some(function (m) { return /檢查未通過/.test(m); }) ? 'warn' : 'ok', msgs.join('\n') + '\n這次的盤點進度已清除；' + (isAuto(msgs[0]) ? '庫存已經更新。' : '核准後庫存才會更新。')); toast('已送出盤點差異'); counts(); if (isAuto(msgs[0])) fetchStock(); return; }
       call('backfill', { reason: reason + (chunks.length > 1 ? '（第 ' + (k + 1) + '／' + chunks.length + ' 批）' : ''), lines: chunks[k] }, function (r) {
         if (!r.ok) { $('audSend').disabled = false; show($('audMsg'), 'bad', (msgs.length ? msgs.join('\n') + '\n' : '') + r.msg); return; }
         msgs.push(r.msg); k++; next();
@@ -946,8 +946,14 @@ th.stkh{text-align:center}
     return '<div class="scroll"><table class="mini" style="min-width:720px"><thead><tr><th>日期</th><th>類型</th><th>員工</th><th>料號</th><th>數量</th><th>地點</th><th>依據／單號</th><th>備註</th></tr></thead><tbody>' +
       L.map(function (x) { return '<tr><td>' + esc(x.date) + '</td><td>' + esc(tl(x.type)) + '</td><td>' + esc(x.emp) + '</td><td><span class="code">' + esc(x.sku) + '</span>' + (skuNm(x.sku) ? '<div class="sub">' + esc(skuNm(x.sku)) + '</div>' : '') + '</td><td>' + esc(x.qty) + '</td><td>' + esc(x.loc) + (x.toLoc ? '→' + esc(x.toLoc) : '') + '</td><td>' + esc([x.basis, x.ref].filter(String).join('／')) + '</td><td>' + esc(x.note) + '</td></tr>'; }).join('') + '</tbody></table></div>';
   }
+  /* 核准開關：關閉核准時換成對應的說明文字；恢復時換回來 */
+  function apprText() {
+    Array.prototype.forEach.call(document.querySelectorAll('[data-off]'), function (e) { if (!e.hasAttribute('data-on')) e.setAttribute('data-on', e.textContent); e.textContent = e.getAttribute(META.skipAppr ? 'data-off' : 'data-on'); });
+  }
+  function apprLv(r) { return !r.ok ? 'bad' : /檢查未通過/.test(r.msg || '') ? 'warn' : 'ok'; }
+  function isAuto(m) { return /目前免核准/.test(m || ''); }
   /* 帳號顯示：員編帳號（存成「小寫員編@員編」）一律顯示大寫員編；Google 帳號照原樣 */
-  function acct(a) { a = String(a || ''); return /@員編$/.test(a) ? a.replace(/@員編$/, '').toUpperCase() : a; }
+  function acct(a) { a = String(a || ''); if (/@系統$/.test(a)) return a.replace(/@系統$/, ''); return /@員編$/.test(a) ? a.replace(/@員編$/, '').toUpperCase() : a; }
   function loadPending() {
     $('plist').innerHTML = '<div class="empty">讀取中…</div>';
     if (!ME.approveTypes.length) { $('plist').innerHTML = '<div class="empty"><b>您沒有核准權限</b>需要核准權限請洽系統管理員。</div>'; return; }
@@ -979,6 +985,14 @@ th.stkh{text-align:center}
       function (r) { show($('pmsg'), 'bad', r.msg + '\n請按「↻ 更新」確認狀態後再處理。'); loadPending(); });
   }
 
+  /* 核准關閉時：自己還在等核准的申請可以直接生效（按兩次確認） */
+  document.addEventListener('click', function (ev) {
+    var b = ev.target && ev.target.closest ? ev.target.closest('[data-selfrun]') : null; if (!b || b.disabled) return;
+    if (!b.getAttribute('data-sure')) { b.setAttribute('data-sure', '1'); b.classList.add('sure'); b.textContent = '確定直接生效？再按一次'; setTimeout(function () { if (b.isConnected && !b.disabled) { b.removeAttribute('data-sure'); b.classList.remove('sure'); b.textContent = '不用核准，直接生效'; } }, 5000); return; }
+    var id = b.getAttribute('data-selfrun'); b.disabled = true; b.textContent = '處理中…';
+    function done(r) { show($('mmsg'), apprLv(r), r.msg); if (r.ok) toast('已直接生效'); loadMine(); counts(); fetchStock(); }
+    call('selfrun', { id: id }, done, done);
+  });
   /* ---- 我的紀錄 ---- */
   function stBadge(s) { return /完成|已核准/.test(s) ? 'b-ok' : /待核准|寫入中/.test(s) ? 'b-amber' : /失敗|未通過|未寫入/.test(s) ? 'b-red' : 'b-plain'; }
   function loadMine() {
@@ -987,8 +1001,9 @@ th.stkh{text-align:center}
       if (!r.ok) { $('mlist').innerHTML = '<div class="empty"><b>讀取失敗</b>' + esc(r.msg) + '</div>'; return; }
       var items = r.mine.reqs.map(function (x) {
         return '<article class="card">' + avatar(x.type) + '<div><span class="nm">' + esc(x.id) + '</span><span class="kind">' + esc(x.type) + '申請</span><div class="sub">' + esc(x.time) + (x.ref ? '　原交易 ' + esc(x.ref) : '') + (x.approver ? '　核准人 ' + esc(acct(x.approver)) : '') + '</div></div>' +
-          '<span class="badge ' + stBadge(x.status) + '">' + esc(x.status) + '</span><div class="body sub">' + esc(x.reason) + (x.txIds ? '<br>寫入：' + esc(x.txIds.split('～').map(sid).join('～')) : '') + (x.msg ? '<br>' + esc(x.msg) : '') + linesTbl(x.lines) + '</div></article>';
+          '<span class="badge ' + stBadge(x.status) + '">' + esc(x.status) + '</span><div class="body sub">' + esc(x.reason) + (x.txIds ? '<br>寫入：' + esc(x.txIds.split('～').map(sid).join('～')) : '') + (x.msg ? '<br>' + esc(x.msg) : '') + linesTbl(x.lines) + (META.skipAppr && ME.canSubmit && x.type !== '重設密碼' && (x.status === '待核准' || x.status === '寫入失敗') ? '<div class="row" style="margin-top:12px"><button type="button" class="btn" data-selfrun="' + esc(x.id) + '">不用核准，直接生效</button></div>' : '') + '</div></article>';
       }).concat(r.mine.log.map(function (x) {
+        if (x.status === '設定') return '<article class="card">' + avatar('設') + '<div><span class="nm">核准設定</span><div class="sub">' + esc(x.time) + '</div></div><span class="badge b-plain">設定</span><div class="body sub">' + esc(x.note) + '</div></article>';
         return '<article class="card">' + avatar('發') + '<div><span class="nm">' + esc(x.ids ? String(x.ids).split('～').map(sid).join('～') : '（未寫入）') + '</span><span class="kind">登記</span><div class="sub">' + esc(x.time) + '　' + esc(x.n) + ' 筆</div></div>' +
           '<span class="badge ' + stBadge(x.status) + '">' + esc(x.status) + '</span><div class="body sub">' + esc(x.note) + linesTbl(x.lines) + '</div></article>';
       }));
@@ -1124,7 +1139,7 @@ th.stkh{text-align:center}
     '入庫': [['sku', '料號'], ['qty', '數量'], ['loc', '入庫地點'], ['stk', '現有庫存']]
   };
   var RHINT = {
-    '領用': '發制服給員工。超過配發標準的會自動送給核准人覆核；「追加領用」不受標準限制。',
+    '領用': '發制服給員工。超過配發標準的會自動送給核准人覆核；「追加領用」不受標準限制。', '領用免核准': '發制服給員工。目前不用核准，超過配發標準的會直接通過並註明超標；「追加領用」不受標準限制。',
     '退回': '員工交回制服，直接選去向：還能當新品發的放「總倉」，舊了但能穿的放「二手區」，不能用的放「報廢區」。',
     '換尺寸': '先選員工，下面會列出他目前持有的制服。勾選要換的那一項，選新的尺寸（只會列出同一款的其他尺寸），填數量後送出。退回的衣服預設放回總倉。',
     '入庫': '採購或訂製品到貨時登記，入庫後才能發放。各服務廠零件代訂的，「下單單位」選該廠；送到廠裡直接發掉的，入庫後再登記一筆領用。'
@@ -1180,7 +1195,7 @@ th.stkh{text-align:center}
     $('rOrgF').hidden = ROP !== '入庫'; if (!$('rOrg').options.length) $('rOrg').innerHTML = opts(META.orderUnits || ['總倉']);
     $('rBasisL').textContent = ROP === '退回' ? '退回原因' : '配發依據';
     $('rBasis').innerHTML = ROP === '退回' ? opts(['離職退回', '調職繳回'], '請選擇') : opts(topts((META.bases || []).concat(['追加領用'])), '請選擇');
-    $('rHint').textContent = RHINT[ROP];
+    $('rHint').textContent = RHINT[ROP === '領用' && META.skipAppr ? '領用免核准' : ROP];
     $('rEmpList').innerHTML = ROP === '退回' ? empOptsLeftLast(META.allEmps) : (META.emps || []).map(function (x) { return '<option value="' + esc(x) + '">'; }).join('');
     if (!keepEmp) $('rEmp').value = '';
     $('rmsg').className = 'msg'; $('rAfter').innerHTML = '';
@@ -1232,9 +1247,9 @@ th.stkh{text-align:center}
     function done(r) {
       $('rSend').disabled = false;
       if (r.ok || r.dup) {
-        var bad = (r.checks || []).filter(function (c) { return c.indexOf('OK') !== 0; }), nRev = (r.review || []).length;
+        var bad = (r.checks || []).filter(function (c) { return c.indexOf('OK') !== 0; }), nRev = (r.review || []).length, revBad = r.auto ? (r.review || []).filter(function (m) { return !/^已送出.*已直接寫入帳本/.test(m); }) : [];
         var msg = (r.dup ? r.msg + '（先前已送出成功，未重複寫入）' : '已寫入 ' + (r.ids || '')) + (r.checks ? '\n公式檢查：' + r.checks.join('／') : '') +
-          (nRev ? '\n超過配發標準的 ' + nRev + ' 筆已自動送給核准人覆核，核准後才會計入。' : '') +
+          (nRev ? (r.auto ? (revBad.length ? '\n⚠ 超過配發標準的有 ' + revBad.length + ' 筆沒有通過：' + revBad.join('；') : '\n超過配發標準的 ' + nRev + ' 筆，目前不用核准，已直接通過並計入，紀錄會註明超標。') : '\n超過配發標準的 ' + nRev + ' 筆已自動送給核准人覆核，核准後才會計入。') : '') +
           (bad.length > nRev ? '\n⚠ 有未通過檢查的列，這些列不會計入數量，請依檢查訊息處理（可到「員工明細」按「更正」）。' : '');
         rSetup(true); $('rNote').value = '';
         show($('rmsg'), bad.length ? 'warn' : 'ok', msg);
@@ -1305,7 +1320,7 @@ th.stkh{text-align:center}
     if (e.end) return '<div class="msg warn">已離職（' + esc(e.end) + '）。這位員工的領取紀錄、簽收單都保留在下面，照常可以查詢、列印。</div>' + (sub ? '<div class="nbox" id="lHeldWrap"><h3>還沒繳回的制服</h3><div id="lHeld" class="sub">讀取中…</div><div class="row"><button class="btn" id="lRetOnly" type="button">登記繳回勾選的制服</button></div><div id="lmsg" class="msg"></div></div>' : '');
     if (!sub) return '';
     return '<div class="row" style="margin-top:8px"><button class="btn ghost" id="eLeave" type="button">辦理離職</button></div>' +
-      '<div class="nbox" id="lBox" hidden><h3>辦理離職</h3><p class="sub">送出後建立「員工離職」申請，核准人核准後才寫入離職日並結束職務期間。領取紀錄全部保留，離職後仍可在這裡查詢。</p>' +
+      '<div class="nbox" id="lBox" hidden><h3>辦理離職</h3><p class="sub">' + (META.skipAppr ? '目前不用核准，送出後直接寫入離職日並結束職務期間。' : '送出後建立「員工離職」申請，核准人核准後才寫入離職日並結束職務期間。') + '領取紀錄全部保留，離職後仍可在這裡查詢。</p>' +
       '<div class="grid"><label class="f">離職日<input id="lDate" type="date"></label><label class="f">原因（選填）<input id="lWhy" autocomplete="off" maxlength="60"></label></div>' +
       '<h3 style="margin-top:14px">一起繳回的制服</h3><div id="lHeld" class="sub">讀取中…</div>' +
       '<div class="row"><button class="btn" id="lSend" type="button">送出離職申請</button><button class="btn ghost" id="lCancel" type="button">取消</button></div><div id="lmsg" class="msg"></div></div>';
@@ -1357,9 +1372,9 @@ th.stkh{text-align:center}
     $('lSend').disabled = true; show($('lmsg'), 'warn', '送出中…');
     call('leave', { emp: EMP.emp.id, date: d, reason: $('lWhy').value.trim() }, function (r) {
       if (!r.ok) { $('lSend').disabled = false; show($('lmsg'), 'bad', r.msg); return; }
-      var m1 = r.msg + '\n離職申請核准後才會生效；在那之前仍是在職。';
+      var m1 = r.msg + (isAuto(r.msg) ? '' : '\n離職申請核准後才會生效；在那之前仍是在職。');
       lReturn(META.today, m1, function (ok, m2) {
-        show($('lmsg'), ok ? 'ok' : 'bad', m1 + (m2 ? '\n' + m2 : '') + (ok ? '' : '\n離職申請已經送出；繳回請修正後按下面的「登記繳回」重送。'));
+        show($('lmsg'), ok ? 'ok' : 'bad', m1 + (m2 ? '\n' + m2 : '') + (ok ? '' : '\n離職' + (isAuto(r.msg) ? '已經生效' : '申請已經送出') + '；繳回請修正後按下面的「登記繳回」重送。'));
         if (!ok) { $('lSend').disabled = true; lRetBtn(); } else lHeldLoad();
         counts();
       });
@@ -1429,7 +1444,7 @@ th.stkh{text-align:center}
     $('nSend').disabled = true; show($('nmsg'), 'warn', '送出中…');
     call('newemp', { emp: e, periods: ps }, function (r) {
       $('nSend').disabled = false; show($('nmsg'), r.ok ? 'ok' : 'bad', r.msg || (r.ok ? '已送出' : '送出失敗'));
-      if (r.ok) { newEmpReset(); counts(); }
+      if (r.ok) { newEmpReset(); counts(); if (isAuto(r.msg)) call('meta', {}, function (x) { if (x.ok) META = x.meta; }, function () {}); }
     }, function (r) { $('nSend').disabled = false; show($('nmsg'), 'bad', r.msg || '送出失敗'); });
   }
   document.addEventListener('change', function (ev) {
