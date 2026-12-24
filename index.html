@@ -993,6 +993,14 @@ th.stkh{text-align:center}
     function done(r) { show($('mmsg'), apprLv(r), r.msg); if (r.ok) toast('已直接生效'); loadMine(); counts(); fetchStock(); }
     call('selfrun', { id: id }, done, done);
   });
+  /* 撤回自己還在等核准的申請（按兩次確認） */
+  document.addEventListener('click', function (ev) {
+    var b = ev.target && ev.target.closest ? ev.target.closest('[data-withdraw]') : null; if (!b || b.disabled) return;
+    if (!b.getAttribute('data-sure')) { b.setAttribute('data-sure', '1'); b.classList.add('sure'); b.textContent = '確定撤回？再按一次'; setTimeout(function () { if (b.isConnected && !b.disabled) { b.removeAttribute('data-sure'); b.classList.remove('sure'); b.textContent = '撤回'; } }, 5000); return; }
+    var id = b.getAttribute('data-withdraw'); b.disabled = true; b.textContent = '處理中…';
+    function done(r) { show($('mmsg'), r.ok ? 'ok' : 'bad', r.msg); if (r.ok) toast('已撤回'); loadMine(); counts(); }
+    call('withdraw', { id: id }, done, done);
+  });
   /* ---- 我的紀錄 ---- */
   function stBadge(s) { return /完成|已核准/.test(s) ? 'b-ok' : /待核准|寫入中/.test(s) ? 'b-amber' : /失敗|未通過|未寫入/.test(s) ? 'b-red' : 'b-plain'; }
   function loadMine() {
@@ -1001,7 +1009,7 @@ th.stkh{text-align:center}
       if (!r.ok) { $('mlist').innerHTML = '<div class="empty"><b>讀取失敗</b>' + esc(r.msg) + '</div>'; return; }
       var items = r.mine.reqs.map(function (x) {
         return '<article class="card">' + avatar(x.type) + '<div><span class="nm">' + esc(x.id) + '</span><span class="kind">' + esc(x.type) + '申請</span><div class="sub">' + esc(x.time) + (x.ref ? '　原交易 ' + esc(x.ref) : '') + (x.approver ? '　核准人 ' + esc(acct(x.approver)) : '') + '</div></div>' +
-          '<span class="badge ' + stBadge(x.status) + '">' + esc(x.status) + '</span><div class="body sub">' + esc(x.reason) + (x.txIds ? '<br>寫入：' + esc(x.txIds.split('～').map(sid).join('～')) : '') + (x.msg ? '<br>' + esc(x.msg) : '') + linesTbl(x.lines) + (META.skipAppr && ME.canSubmit && x.type !== '重設密碼' && (x.status === '待核准' || x.status === '寫入失敗') ? '<div class="row" style="margin-top:12px"><button type="button" class="btn" data-selfrun="' + esc(x.id) + '">不用核准，直接生效</button></div>' : '') + '</div></article>';
+          '<span class="badge ' + stBadge(x.status) + '">' + esc(x.status) + '</span><div class="body sub">' + esc(x.reason) + (x.txIds ? '<br>寫入：' + esc(x.txIds.split('～').map(sid).join('～')) : '') + (x.msg ? '<br>' + esc(x.msg) : '') + linesTbl(x.lines) + (x.status === '待核准' || x.status === '寫入失敗' ? '<div class="row" style="margin-top:12px">' + (META.skipAppr && ME.canSubmit && x.type !== '重設密碼' ? '<button type="button" class="btn" data-selfrun="' + esc(x.id) + '">不用核准，直接生效</button>' : '') + '<button type="button" class="btn ghost" data-withdraw="' + esc(x.id) + '">撤回</button></div>' : '') + '</div></article>';
       }).concat(r.mine.log.map(function (x) {
         if (x.status === '設定') return '<article class="card">' + avatar('設') + '<div><span class="nm">核准設定</span><div class="sub">' + esc(x.time) + '</div></div><span class="badge b-plain">設定</span><div class="body sub">' + esc(x.note) + '</div></article>';
         return '<article class="card">' + avatar('發') + '<div><span class="nm">' + esc(x.ids ? String(x.ids).split('～').map(sid).join('～') : '（未寫入）') + '</span><span class="kind">登記</span><div class="sub">' + esc(x.time) + '　' + esc(x.n) + ' 筆</div></div>' +
