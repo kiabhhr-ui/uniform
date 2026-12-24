@@ -946,6 +946,8 @@ th.stkh{text-align:center}
     return '<div class="scroll"><table class="mini" style="min-width:720px"><thead><tr><th>日期</th><th>類型</th><th>員工</th><th>料號</th><th>數量</th><th>地點</th><th>依據／單號</th><th>備註</th></tr></thead><tbody>' +
       L.map(function (x) { return '<tr><td>' + esc(x.date) + '</td><td>' + esc(tl(x.type)) + '</td><td>' + esc(x.emp) + '</td><td><span class="code">' + esc(x.sku) + '</span>' + (skuNm(x.sku) ? '<div class="sub">' + esc(skuNm(x.sku)) + '</div>' : '') + '</td><td>' + esc(x.qty) + '</td><td>' + esc(x.loc) + (x.toLoc ? '→' + esc(x.toLoc) : '') + '</td><td>' + esc([x.basis, x.ref].filter(String).join('／')) + '</td><td>' + esc(x.note) + '</td></tr>'; }).join('') + '</tbody></table></div>';
   }
+  /* 帳號顯示：員編帳號（存成「小寫員編@員編」）一律顯示大寫員編；Google 帳號照原樣 */
+  function acct(a) { a = String(a || ''); return /@員編$/.test(a) ? a.replace(/@員編$/, '').toUpperCase() : a; }
   function loadPending() {
     $('plist').innerHTML = '<div class="empty">讀取中…</div>';
     if (!ME.approveTypes.length) { $('plist').innerHTML = '<div class="empty"><b>您沒有核准權限</b>需要核准權限請洽系統管理員。</div>'; return; }
@@ -954,8 +956,8 @@ th.stkh{text-align:center}
       var n = r.list.length; $('nPend').textContent = n; document.querySelector('.tab[data-v=pending]').classList.toggle('hot', n > 0);
       if (!n) { $('plist').innerHTML = '<div class="empty"><b>目前沒有待您核准的申請</b>有新的申請時，頂端數字會變紅。</div>'; return; }
       $('plist').innerHTML = r.list.map(function (x) {
-        var who = String(x.applicant || '').split('@')[0];
-        return '<article class="card">' + avatar(who) + '<div><span class="nm">' + esc(x.id) + '</span><span class="kind">' + esc(x.type) + '</span><div class="sub">申請人 ' + esc(x.applicant) + '　' + esc(x.time) + (x.ref ? '　原交易 ' + esc(x.ref) : '') + (x.rows ? '　明細 ' + esc(x.rows) + ' 列' : '') + '</div></div>' +
+        var who = acct(x.applicant).split('@')[0];
+        return '<article class="card">' + avatar(who) + '<div><span class="nm">' + esc(x.id) + '</span><span class="kind">' + esc(x.type) + '</span><div class="sub">申請人 ' + esc(acct(x.applicant)) + '　' + esc(x.time) + (x.ref ? '　原交易 ' + esc(x.ref) : '') + (x.rows ? '　明細 ' + esc(x.rows) + ' 列' : '') + '</div></div>' +
           '<span class="badge ' + (x.status === '寫入失敗' ? 'b-red' : (TYPE_BADGE[x.type] || 'b-plain')) + '">' + esc(x.status === '寫入失敗' ? '上次寫入失敗' : x.type) + '</span>' +
           '<div class="body"><div>原因：' + esc(x.reason) + '</div>' + (x.orig ? txBox(x.orig, '原交易') : (x.ref ? '<div class="msg bad">帳本中找不到原交易</div>' : '')) +
           (x.lines && x.lines.length ? '<p class="sub" style="margin:8px 0 4px">' + (x.type === '更正' ? '更正後內容（空白＝沿用原交易）' : '明細') + (x.rows > x.lines.length ? '（前 ' + x.lines.length + ' 列，共 ' + x.rows + ' 列）' : '') + '</p>' + linesTable(x.lines) : '') +
@@ -984,7 +986,7 @@ th.stkh{text-align:center}
     call('mine', {}, function (r) {
       if (!r.ok) { $('mlist').innerHTML = '<div class="empty"><b>讀取失敗</b>' + esc(r.msg) + '</div>'; return; }
       var items = r.mine.reqs.map(function (x) {
-        return '<article class="card">' + avatar(x.type) + '<div><span class="nm">' + esc(x.id) + '</span><span class="kind">' + esc(x.type) + '申請</span><div class="sub">' + esc(x.time) + (x.ref ? '　原交易 ' + esc(x.ref) : '') + (x.approver ? '　核准人 ' + esc(x.approver) : '') + '</div></div>' +
+        return '<article class="card">' + avatar(x.type) + '<div><span class="nm">' + esc(x.id) + '</span><span class="kind">' + esc(x.type) + '申請</span><div class="sub">' + esc(x.time) + (x.ref ? '　原交易 ' + esc(x.ref) : '') + (x.approver ? '　核准人 ' + esc(acct(x.approver)) : '') + '</div></div>' +
           '<span class="badge ' + stBadge(x.status) + '">' + esc(x.status) + '</span><div class="body sub">' + esc(x.reason) + (x.txIds ? '<br>寫入：' + esc(x.txIds.split('～').map(sid).join('～')) : '') + (x.msg ? '<br>' + esc(x.msg) : '') + linesTbl(x.lines) + '</div></article>';
       }).concat(r.mine.log.map(function (x) {
         return '<article class="card">' + avatar('發') + '<div><span class="nm">' + esc(x.ids ? String(x.ids).split('～').map(sid).join('～') : '（未寫入）') + '</span><span class="kind">登記</span><div class="sub">' + esc(x.time) + '　' + esc(x.n) + ' 筆</div></div>' +
